@@ -85,3 +85,56 @@ WordPress anterior.
   - pedir indexación del inicio.
 - Revisar en Merchant Center, en los próximos días, que los productos sigan
   aprobados.
+
+## Textos de categorías y productos (9-dic, a pedido del dueño)
+
+Hasta este cambio ninguna categoría tenía texto, y la descripción de los
+productos en existencia solo repetía su nombre.
+
+**Categorías.** Se escribió un texto para cada una de las 19 líneas con
+productos (`scripts/seo-content/category-texts.json`). Cada texto describe el
+corte, la tela y las tallas, según las fotos y los atributos reales del
+catálogo, sin precios ni conteos que se desactualicen. WordPress elimina `<p>`
+en las descripciones de término, así que se guardan como texto plano.
+
+**Productos.** La descripción se genera con
+`scripts/seo-content/product_description.py` solo a partir de datos reales:
+
+- la línea, con enlace a su categoría;
+- la tela, tomada del resumen corto;
+- las tallas, colores o diseños, tomados de los atributos.
+
+No inventa composición ni medidas. La nota de cambios se omite en productos en
+oferta y en scrunchies, como indica la política publicada.
+
+**Aplicación.** `apply.py` solo reemplaza descripciones vacías o que repiten
+el nombre, y registra el valor anterior en un log privado. `rollback.py`
+revierte a partir de ese log.
+
+**Metadescripción de categoría.** Ahora usa frases completas del texto de
+WooCommerce (`categoryMetaDescription`) y añade el envío cuando cabe
+(`2c4a62c`).
+
+## Search Console (resumen)
+
+- **Inicio con www.** Google la marcaba como "página alternativa" de la
+  versión sin www, porque el canonical anterior apuntaba a la versión sin www.
+  Con el cambio de hoy, la prueba en vivo dice "la URL está disponible para
+  Google". Falta que el dueño pulse "Solicitar indexación".
+- **Sitemap.** Enviado hoy y leído sin errores, con 659 URL.
+- **Productos agotados.** Google ve miles de productos agotados como "noindex".
+  El sitio los oculta: `getProductBySlug` filtra `stock_status=instock`. Queda
+  como decisión del dueño (ver pendientes en el informe privado).
+- **Propiedad sin www.** Solo existe la propiedad con prefijo de URL
+  `https://www.rosapastell.com/`. Mientras el canonical apuntaba a la versión
+  sin www, ese tráfico no aparecía en ella. Se recomienda crear una propiedad
+  de dominio `rosapastell.com`, verificada por DNS.
+
+**Resultado.**
+- Categorías: 19 de 19 con texto.
+- Productos: 633 de 633 en existencia con descripción nueva, comprobado
+  contra la API de WooCommerce. Se saltaron 2: los dos de la prueba previa, que
+  ya estaban hechos.
+- Los productos agotados no se tocaron.
+- Los logs con los valores anteriores están en `docs/privado/`, que no se
+  versiona.
