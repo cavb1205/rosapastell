@@ -138,3 +138,31 @@ WooCommerce (`categoryMetaDescription`) y añade el envío cuando cabe
 - Los productos agotados no se tocaron.
 - Los logs con los valores anteriores están en `docs/privado/`, que no se
   versiona.
+
+## Productos agotados → su categoría (9-dic, decisión del dueño)
+
+El dueño no quiere que el cliente vea productos que no puede comprar. Antes,
+un agotado respondía "no encontrado" (soft 404 con `noindex`), así que se
+perdían tanto la visita como el posicionamiento de esas URL.
+
+**Cambio.** Si un producto publicado no tiene existencias,
+`getUnavailableProductRedirect` busca su primera categoría con productos
+disponibles y la página redirige ahí con `permanentRedirect`. Si ninguna de sus
+categorías tiene productos, redirige a `/colecciones`. Los productos que no
+existen siguen respondiendo "no encontrado".
+
+**Detalle técnico.** La ruta de producto transmite por partes
+(`template.tsx` + `loading.tsx`), así que Next emite la redirección como
+`<meta http-equiv="refresh" content="0;url=…">`. Google interpreta un refresh
+de 0 s como redirección permanente. El navegador del cliente la sigue de
+inmediato y no la guarda en caché, de modo que, si el producto vuelve a tener
+existencias, la página reaparece sola.
+
+**Comprobado en preview:**
+- tres agotados llevan a su categoría, tanto con un agente de navegador como
+  con Googlebot;
+- un slug inexistente sigue en `noindex`;
+- los productos en existencia no cambian;
+- en Chrome se llega a `/categorias/pijama-alana` con su texto.
+
+Prueba: `tests/unavailable-product.test.cjs`.
