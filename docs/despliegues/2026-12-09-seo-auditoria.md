@@ -56,10 +56,32 @@ WordPress anterior.
   escapadas, porque Next no lo hace.
 - Prueba nueva `tests/seo.test.cjs`.
 
-## Pendiente de aprobación del dueño
+## Cambios en Vercel (aprobados por el dueño, 9-dic)
 
-- **Variable en Vercel:** `NEXT_PUBLIC_SITE_URL` sigue en
-  `https://rosapastell.com` y hay que cambiarla a `https://www.rosapastell.com`.
-  Mientras no cambie, el canonical sigue sin www.
-- **Dominio en Vercel:** el redirect de `rosapastell.com` a `www` es 307 y debe
-  pasar a **308 permanente**.
+- **`NEXT_PUBLIC_SITE_URL`** pasó a `https://www.rosapastell.com` en
+  Production y Development.
+  - En Preview no quedó definida: la CLI no permite crearla sin modo
+    interactivo. Preview usa el valor por defecto del código, que ya es el
+    mismo.
+- **Redirección del dominio sin www.** `rosapastell.com` → `www.rosapastell.com`
+  pasó de 307 temporal a **308 permanente**. Se cambió con la API de proyectos
+  de Vercel (`redirectStatusCode`).
+- **Redespliegue de producción** con la variable nueva:
+  `new-rosapastell-j6wrus6ut`, con alias `www.rosapastell.com`.
+
+## Comprobaciones tras el cambio
+
+- Canonical de inicio, categoría y producto en `https://www.rosapastell.com/...`.
+- `robots.txt` apunta a `https://www.rosapastell.com/sitemap.xml`.
+- Sitemap: 659 de 659 URL con www. En una muestra de 46, todas responden 200
+  sin redirección.
+- JSON-LD de producto con URL en www.
+- Feed de Merchant Center (`/feed.xml`): 634 de 634 enlaces con www.
+
+## Siguientes pasos para el dueño
+
+- En Google Search Console:
+  - volver a enviar `https://www.rosapastell.com/sitemap.xml`;
+  - pedir indexación del inicio.
+- Revisar en Merchant Center, en los próximos días, que los productos sigan
+  aprobados.
