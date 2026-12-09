@@ -7,6 +7,7 @@ import {
   orderShippedEmailHtml,
   orderCancelledEmailHtml,
   orderRefundedEmailHtml,
+  emailItemsFromWooLineItems,
 } from "@/lib/email-templates";
 import { OVERSOLD_AUTOCANCEL_META } from "@/lib/woocommerce";
 import { revalidateCatalogData } from "@/lib/catalog-revalidation";
@@ -79,6 +80,7 @@ interface WooWebhookOrder {
     address_1: string;
     city: string;
   };
+  line_items?: Parameters<typeof emailItemsFromWooLineItems>[0];
   meta_data?: { key: string; value: unknown }[];
 }
 
@@ -136,6 +138,7 @@ export async function POST(request: NextRequest) {
             orderNumber: order.number,
             firstName,
             total,
+            items: emailItemsFromWooLineItems(order.line_items),
             city,
             address,
           }),
@@ -160,6 +163,7 @@ export async function POST(request: NextRequest) {
             orderNumber: order.number,
             firstName,
             total,
+            items: emailItemsFromWooLineItems(order.line_items),
           }),
         });
         break;
@@ -173,6 +177,7 @@ export async function POST(request: NextRequest) {
             orderNumber: order.number,
             firstName,
             total,
+            items: emailItemsFromWooLineItems(order.line_items),
           }),
         });
         break;
