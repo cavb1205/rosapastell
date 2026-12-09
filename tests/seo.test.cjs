@@ -22,7 +22,7 @@ test('long summaries are trimmed but name, price and shipping are kept within 16
 });
 
 test('missing summary falls back to a descriptive sentence', () => {
-  assert.equal(productMetaDescription('Scrunchie Satén', '', price), `Compra Scrunchie Satén en Rosa Pastell, pijamas para mujer. ${price} COP. Envíos a toda Colombia.`);
+  assert.equal(productMetaDescription('Scrunchie Satén', '', price), `Compra Scrunchie Satén en Rosa Pastell. ${price} COP. Envíos a toda Colombia.`);
 });
 
 test('clampDescription leaves short text alone and cuts long text at a word', () => {

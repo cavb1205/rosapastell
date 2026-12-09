@@ -37,7 +37,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     : "";
   const base = wooSummary
     ? `${category.name}: ${wooSummary}`
-    : `Compra ${category.name} en ${SITE_NAME}: pijamas para mujer con ${styles}.`;
+    : `Compra ${category.name} en ${SITE_NAME}: ${styles}.`;
   const description = clampDescription(`${base} Envíos a toda Colombia.`);
   // Cada página de la paginación es indexable y canónica de sí misma (guía de Google).
   const canonical = `${SITE_URL}/categorias/${slug}${page > 1 ? `?page=${page}` : ""}`;

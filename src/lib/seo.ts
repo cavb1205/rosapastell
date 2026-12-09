@@ -22,7 +22,7 @@ export function productMetaDescription(name: string, summary: string, price: str
   const cleanSummary = summary.replace(/\s+/g, " ").trim().replace(/[\s.;:,]+$/, "");
   const head = cleanSummary
     ? `${name} — ${cleanSummary}.`
-    : `Compra ${name} en ${SITE_NAME}, pijamas para mujer.`;
+    : `Compra ${name} en ${SITE_NAME}.`;
   if (head.length + tail.length <= META_DESCRIPTION_MAX) return head + tail;
   const room = META_DESCRIPTION_MAX - tail.length;
   return clampDescription(head, room) + tail;
