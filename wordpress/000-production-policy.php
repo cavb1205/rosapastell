@@ -3,6 +3,10 @@ defined('ABSPATH') || exit;
 // Existing customer mail is delivered by Next.js/Resend. No new local MTA.
 add_filter('pre_wp_mail', '__return_false', PHP_INT_MAX);
 add_filter('automatic_updater_disabled', '__return_true', PHP_INT_MAX);
+// Accounts are created only by www (wc/v3/customers, role "customer"). Native
+// registration stays closed and never hands out the wholesale role.
+add_filter('pre_option_users_can_register', function() { return '0'; }, PHP_INT_MAX);
+add_filter('pre_option_default_role', function() { return 'customer'; }, PHP_INT_MAX);
 // WooCommerce mobile app ("site credentials" login): application passwords only for
 // administrators. Core already limits them to HTTPS; each device gets its own
 // revocable password (Users > Profile). XML-RPC stays blocked in Nginx.

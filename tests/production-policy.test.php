@@ -39,6 +39,10 @@ check(apply('wp_is_application_passwords_available_for_user', true, $customer) =
 check(apply('wp_is_application_passwords_available_for_user', false, $admin) === false, 'Never re-enable what core disabled (e.g. no HTTPS)');
 check(apply('wp_is_application_passwords_available_for_user', true, null) === false, 'Unknown user is denied');
 
+// Native registration is closed and never defaults to the wholesale role.
+check(apply('pre_option_users_can_register', false) === '0', 'Native WordPress registration is closed');
+check(apply('pre_option_default_role', false) === 'customer', 'Default role is customer, never mayorista');
+
 // The rest of the policy is unchanged.
 check(apply('pre_wp_mail', null) === false, 'Local mail stays disabled');
 check(apply('jetpack_is_staging_site', false) === true, 'Jetpack stays in staging mode');
