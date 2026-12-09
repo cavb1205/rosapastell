@@ -13,6 +13,13 @@ export class LoginThrottledError extends Error {
   }
 }
 
+export const LOGIN_FAILED_MESSAGE =
+  "El correo o la contraseña no son correctos. Revísalos o usa «¿Olvidaste tu contraseña?».";
+export const LOGIN_UNAVAILABLE_MESSAGE =
+  "No pudimos iniciar sesión en este momento. Inténtalo de nuevo en unos minutos.";
+export const REGISTER_FAILED_MESSAGE =
+  "No pudimos crear la cuenta. Revisa los datos e inténtalo de nuevo.";
+
 export async function wpLogin(
   username: string,
   password: string
@@ -25,9 +32,15 @@ export async function wpLogin(
 
   if (res.status === 429) throw new LoginThrottledError();
   if (!res.ok) {
+    // WordPress responde en inglés y con HTML ("<strong>Error:</strong> Unknown
+    // email address…"), y distinguir "correo desconocido" de "contraseña
+    // incorrecta" revela qué correos tienen cuenta. Se muestra un único mensaje.
     const err = await res.json().catch(() => ({}));
+    const code = String(err?.code || "");
     throw new Error(
-      err?.message || "Credenciales incorrectas"
+      res.status >= 500 || !/invalid_email|invalid_username|incorrect_password|empty_/.test(code)
+        ? LOGIN_UNAVAILABLE_MESSAGE
+        : LOGIN_FAILED_MESSAGE
     );
   }
 
@@ -91,11 +104,12 @@ export async function wpRegister(payload: {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    // Limpiar HTML que WooCommerce a veces incluye en los mensajes de error
-    const rawMsg: string = err?.message || "Error al crear la cuenta";
-    const msg = rawMsg.replace(/<[^>]+>/g, "").trim();
+    // WooCommerce puede responder en inglés y con HTML: nunca se muestra tal cual.
+    const code = String(err?.code || "");
+    const msg = String(err?.message || "").replace(/<[^>]+>/g, "").trim();
 
     if (
+      /email-exists|username-exists/.test(code) ||
       msg.includes("already registered") ||
       msg.includes("ya hay una cuenta") ||
       msg.includes("ya existe") ||
@@ -103,7 +117,8 @@ export async function wpRegister(payload: {
     ) {
       throw new Error("EMAIL_ALREADY_REGISTERED");
     }
-    throw new Error(msg);
+    if (/invalid.?email/i.test(code)) throw new Error("El correo electrónico no es válido.");
+    throw new Error(REGISTER_FAILED_MESSAGE);
   }
 
   // Hacer login automáticamente después del registro
