@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { wpLogin, AUTH_COOKIE_NAME, COOKIE_OPTIONS } from "@/lib/auth";
+import { wpLogin, LoginThrottledError, AUTH_COOKIE_NAME, COOKIE_OPTIONS } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { loginSchema } from "@/lib/validations";
 
@@ -26,6 +26,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Error al iniciar sesión";
-    return NextResponse.json({ error: message }, { status: 401 });
+    const status = error instanceof LoginThrottledError ? 429 : 401;
+    return NextResponse.json({ error: message }, { status });
   }
 }

@@ -5,6 +5,14 @@ import { WHOLESALE_ROLES } from "@/types/auth";
 const WP_URL = process.env.WOOCOMMERCE_URL!;
 const AUTH_COOKIE = "rp_auth_token";
 
+/** WordPress (nginx) rejected the login for too many attempts from this IP. */
+export class LoginThrottledError extends Error {
+  constructor() {
+    super("Demasiados intentos de inicio de sesión. Espera un minuto e inténtalo de nuevo.");
+    this.name = "LoginThrottledError";
+  }
+}
+
 export async function wpLogin(
   username: string,
   password: string
@@ -15,6 +23,7 @@ export async function wpLogin(
     body: JSON.stringify({ username, password }),
   });
 
+  if (res.status === 429) throw new LoginThrottledError();
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(

@@ -36,3 +36,26 @@ test('log rotation preserves private permissions and reopens instead of restarti
   assert.match(config, /--signal=USR1 rosa-stage-php.service/);
   assert.doesNotMatch(config, /restart|reload|copytruncate/);
 });
+
+test('login rate limits key only login POSTs, in every URL form, at server level', () => {
+  const zones = read('auth-rate-limit.conf');
+  const routes = read('api-routes.conf');
+  assert.match(zones, /limit_req_zone \$rp_wplogin_key zone=rp_wplogin:1m rate=6r\/m;/);
+  assert.match(zones, /limit_req_zone \$rp_jwt_key zone=rp_jwt:1m rate=20r\/m;/);
+  assert.equal((zones.match(/default "";/g) || []).length, 2);
+  const patterns = [...zones.matchAll(/"~\*([^"]+)" \$binary_remote_addr;/g)].map(m => new RegExp(m[1], 'i'));
+  const key = (method, uri, rest = '') => `${method}:${uri}:${rest}`;
+  const limited = k => patterns.slice(1).some(r => r.test(k));
+  for (const k of [key('POST', '/wp-json/jwt-auth/v1/token'), key('post', '/WP-JSON/jwt-auth/v1/token/validate'),
+    key('POST', '/index.php', '/jwt-auth/v1/token'), key('POST', '/', '%2Fjwt-auth%2Fv1%2Ftoken')]) assert.ok(limited(k), k);
+  for (const k of [key('GET', '/wp-json/jwt-auth/v1/token'), key('POST', '/wp-json/wc/v3/orders'),
+    key('POST', '/index.php', '/wc/v3/orders'), key('POST', '/wp-json/wp/v2/users/me')]) assert.ok(!limited(k), k);
+  const wplogin = patterns[0];
+  assert.ok(wplogin.test('POST:/wp-login.php') && !wplogin.test('GET:/wp-login.php') && !wplogin.test('POST:/wp-login.php.bak'));
+  const firstLocation = routes.search(/^location /m);
+  const head = routes.slice(0, firstLocation);
+  assert.match(head, /limit_req zone=rp_wplogin burst=6 nodelay;/);
+  assert.match(head, /limit_req zone=rp_jwt burst=20 nodelay;/);
+  assert.match(head, /limit_req_status 429;/);
+  assert.doesNotMatch(routes.slice(firstLocation), /limit_req/);
+});
