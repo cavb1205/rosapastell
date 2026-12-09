@@ -190,6 +190,25 @@ export async function getProductBySlug(
   return { ...p, ...parseWholesalePrice(meta_data) };
 }
 
+/**
+ * Destino para un producto publicado que ya no se vende (agotado): su categoría
+ * con productos disponibles o, si ninguna tiene, el listado de colecciones.
+ * Devuelve null si el producto no existe, para responder "no encontrado".
+ */
+export async function getUnavailableProductRedirect(slug: string): Promise<string | null> {
+  const { data } = await wooFetch<{ categories?: { slug: string }[] }[]>("products", {
+    slug,
+    status: "publish",
+    _fields: "categories",
+  }, PRODUCT_CACHE);
+  if (!data[0]) return null;
+  for (const { slug: categorySlug } of data[0].categories ?? []) {
+    const category = await getCategoryBySlug(categorySlug);
+    if (category && category.count > 0) return `/categorias/${category.slug}`;
+  }
+  return "/colecciones";
+}
+
 export async function getProductVariations(
   productId: number
 ): Promise<WooVariation[]> {

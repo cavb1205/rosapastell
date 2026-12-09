@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 import {
   getProductBySlug,
   getProductVariations,
+  getUnavailableProductRedirect,
   getProducts,
 } from "@/lib/woocommerce";
 import { ProductView } from "@/components/product/ProductView";
@@ -70,7 +71,15 @@ export default async function ProductPage({ params }: PageProps) {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
 
-  if (!product) notFound();
+  if (!product) {
+    // Un producto agotado no se muestra (no se puede comprar): se envía a su línea,
+    // donde hay prendas parecidas disponibles. Google lo trata como redirección
+    // permanente y pasa el posicionamiento a la categoría. Si vuelve a haber
+    // existencias, la página reaparece sola.
+    const destination = await getUnavailableProductRedirect(slug);
+    if (destination) permanentRedirect(destination);
+    notFound();
+  }
 
   const category = product.categories[0];
 
