@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Crown } from "lucide-react";
 import { getUserFromCookie } from "@/lib/auth";
-import { SITE_NAME } from "@/lib/constants";
 import { LogoutButton } from "@/components/cuenta/LogoutButton";
 import { PersonalDataForm } from "@/components/cuenta/PersonalDataForm";
 import { AddressForm } from "@/components/cuenta/AddressForm";
@@ -11,7 +10,7 @@ import { PasswordForm } from "@/components/cuenta/PasswordForm";
 import type { WooCustomer } from "@/types/customer";
 
 export const metadata: Metadata = {
-  title: `Mi Perfil | ${SITE_NAME}`,
+  title: `Mi Perfil`,
   robots: { index: false },
 };
 

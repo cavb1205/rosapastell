@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FaqJsonLd } from "@/components/seo/FaqJsonLd";
-import { SITE_NAME, SITE_URL } from "@/lib/constants";
+import { SITE_NAME, SITE_URL, DEFAULT_OG_IMAGE } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: `Política de Cambios y Devoluciones | ${SITE_NAME}`,
+  title: `Política de Cambios y Devoluciones`,
   description: `Conoce nuestra política de cambios y devoluciones en ${SITE_NAME}. Tienes 5 días hábiles para solicitar un cambio por talla o color.`,
   alternates: { canonical: `${SITE_URL}/politica-de-devoluciones` },
   openGraph: {
+    images: [DEFAULT_OG_IMAGE],
     title: `Política de Cambios y Devoluciones | ${SITE_NAME}`,
     description: `Tienes 5 días hábiles para solicitar un cambio por talla o color. Conoce las condiciones.`,
     url: `${SITE_URL}/politica-de-devoluciones`,

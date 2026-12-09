@@ -14,6 +14,7 @@ import { ProductJsonLd } from "@/components/seo/ProductJsonLd";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { RecentlyViewed } from "@/components/product/RecentlyViewed";
 import { formatPrice } from "@/lib/formatters";
+import { productMetaDescription } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import { getProductReviews } from "@/lib/reviews";
 import type { WooProduct } from "@/types/product";
@@ -36,9 +37,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const summary = product.short_description
     ? product.short_description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
     : "";
-  const description = summary
-    ? `${summary.slice(0, 150)}${summary.length > 150 ? "…" : ""} | ${formatPrice(product.price)} COP. Envíos a toda Colombia.`.slice(0, 160)
-    : `Compra ${product.name} en ${SITE_NAME}. ${formatPrice(product.price)} COP. Envíos a toda Colombia.`;
+  const description = productMetaDescription(product.name, summary, formatPrice(product.price));
   const canonical = `${SITE_URL}/producto/${slug}`;
   const ogImages = product.images.map((img) => ({
     url: img.src,

@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { SITE_NAME } from "@/lib/constants";
 import { SearchClient } from "@/components/catalog/SearchClient";
 
 export const metadata: Metadata = {
-  title: `Buscar Productos | ${SITE_NAME}`,
+  title: `Buscar Productos`,
   robots: { index: false, follow: true },
 };
 

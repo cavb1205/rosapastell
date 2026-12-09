@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RegisterForm } from "@/components/auth/RegisterForm";
-import { SITE_NAME } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: `Crear cuenta | ${SITE_NAME}`,
+  title: `Crear cuenta`,
   robots: { index: false },
 };
 

@@ -3,16 +3,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { CatalogLink } from "@/components/catalog/CatalogLink";
 import { getCategories } from "@/lib/woocommerce";
-import { SITE_NAME, SITE_URL } from "@/lib/constants";
+import { SITE_NAME, SITE_URL, DEFAULT_OG_IMAGE } from "@/lib/constants";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: `Colecciones | ${SITE_NAME}`,
+  title: `Colecciones`,
   description: `Explora todas las colecciones de pijamas de ${SITE_NAME}. Pijama Victoria, Nahomi, Candy, Malibú y más. Envíos a toda Colombia.`,
   alternates: { canonical: `${SITE_URL}/colecciones` },
   openGraph: {
+    images: [DEFAULT_OG_IMAGE],
     title: `Todas las Colecciones | ${SITE_NAME}`,
     description: `Más de 18 colecciones de pijamas para mujer. Encuentra la tuya.`,
     url: `${SITE_URL}/colecciones`,

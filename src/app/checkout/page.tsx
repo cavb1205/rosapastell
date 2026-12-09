@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SITE_NAME } from "@/lib/constants";
 import { CheckoutClient } from "@/components/checkout/CheckoutClient";
 import { getStoreStatus } from "@/lib/woocommerce";
 
 export const metadata: Metadata = {
-  title: `Checkout | ${SITE_NAME}`,
+  title: `Checkout`,
   robots: { index: false },
 };
 

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
-import { SITE_NAME } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: `Recuperar contraseña | ${SITE_NAME}`,
+  title: `Recuperar contraseña`,
   robots: { index: false },
 };
 

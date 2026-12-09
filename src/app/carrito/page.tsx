@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { SITE_NAME } from "@/lib/constants";
 import { CartPageClient } from "@/components/cart/CartPageClient";
 
 export const metadata: Metadata = {
-  title: `Carrito | ${SITE_NAME}`,
+  title: `Carrito`,
   robots: { index: false },
 };
 

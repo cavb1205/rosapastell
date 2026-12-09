@@ -70,6 +70,18 @@ export function ProductJsonLd({ product, reviews }: ProductJsonLdProps) {
         name: SITE_NAME,
         url: SITE_URL,
       },
+      // Política publicada en /politica-de-devoluciones: solo cambios (talla o color),
+      // 5 días hábiles desde la recepción, envío del cambio a cargo del cliente.
+      hasMerchantReturnPolicy: {
+        "@type": "MerchantReturnPolicy",
+        applicableCountry: "CO",
+        returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+        merchantReturnDays: 5,
+        returnMethod: "https://schema.org/ReturnByMail",
+        returnFees: "https://schema.org/ReturnFeesCustomerResponsibility",
+        refundType: "https://schema.org/ExchangeRefund",
+        merchantReturnLink: `${SITE_URL}/politica-de-devoluciones`,
+      },
     },
   };
 

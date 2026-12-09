@@ -1,7 +1,7 @@
 export const SITE_NAME = "Rosa Pastell";
 export const SITE_DESCRIPTION =
   "Tienda de pijamas para mujer en Ibagué, Colombia. Envíos a todo el país. Más de 10 años vistiendo tus sueños con estilo y comodidad.";
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://rosapastell.com";
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rosapastell.com";
 export const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "573156082381";
 export const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}`;
 
@@ -61,3 +61,11 @@ export const SOCIAL_LINKS = {
   instagram: "https://www.instagram.com/rosapastell_/",
   tiktok: "https://www.tiktok.com/@rosapastell1",
 } as const;
+
+/** Imagen social por defecto (ruta generada por src/app/opengraph-image.tsx). */
+export const DEFAULT_OG_IMAGE = {
+  url: "/opengraph-image",
+  width: 1200,
+  height: 630,
+  alt: "Rosa Pastell — Pijamas para Mujer en Colombia",
+};

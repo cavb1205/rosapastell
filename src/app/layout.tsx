@@ -66,10 +66,6 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
-  alternates: {
-    canonical: SITE_URL,
-    languages: { "es-CO": SITE_URL },
-  },
 };
 
 export default async function RootLayout({

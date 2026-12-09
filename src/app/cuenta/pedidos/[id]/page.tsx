@@ -5,11 +5,10 @@ import Link from "next/link";
 import { getUserFromCookie } from "@/lib/auth";
 import { formatPrice } from "@/lib/formatters";
 import type { WooOrder } from "@/types/order";
-import { SITE_NAME } from "@/lib/constants";
 import { Package } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: `Detalle de Pedido | ${SITE_NAME}`,
+  title: `Detalle de Pedido`,
   robots: { index: false },
 };
 

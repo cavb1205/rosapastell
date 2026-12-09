@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { SITE_NAME, SITE_URL } from "@/lib/constants";
+import { SITE_NAME, SITE_URL, DEFAULT_OG_IMAGE } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: `Nosotros | ${SITE_NAME}`,
+  title: `Nosotros`,
   description: `Conoce la historia de ${SITE_NAME}, más de 10 años vistiendo los sueños de las mujeres colombianas con pijamas de calidad desde Ibagué, Tolima.`,
   alternates: { canonical: `${SITE_URL}/nosotros` },
   openGraph: {
+    images: [DEFAULT_OG_IMAGE],
     title: `Nuestra Historia | ${SITE_NAME}`,
     description: `Somos una tienda colombiana de pijamas en Ibagué con más de 10 años de experiencia. Conoce quiénes somos.`,
     url: `${SITE_URL}/nosotros`,

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { SITE_NAME, WHATSAPP_NUMBER } from "@/lib/constants";
+import { WHATSAPP_NUMBER } from "@/lib/constants";
 import { WhatsAppOrderClient } from "@/components/checkout/WhatsAppOrderClient";
 
 export const metadata: Metadata = {
-  title: `Confirmar Pedido | ${SITE_NAME}`,
+  title: `Confirmar Pedido`,
   robots: { index: false },
 };
 

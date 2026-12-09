@@ -2,13 +2,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getUserFromCookie } from "@/lib/auth";
-import { SITE_NAME } from "@/lib/constants";
 import { OrderHistory } from "@/components/cuenta/OrderHistory";
 import { LogoutButton } from "@/components/cuenta/LogoutButton";
 import { Crown, ShoppingBag, User, Heart, Settings } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: `Mi Cuenta | ${SITE_NAME}`,
+  title: `Mi Cuenta`,
   robots: { index: false },
 };
 

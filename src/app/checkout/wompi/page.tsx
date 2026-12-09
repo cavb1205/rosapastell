@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { SITE_NAME } from "@/lib/constants";
 import { WompiCheckoutClient } from "@/components/checkout/WompiCheckoutClient";
 import { isWompiCheckoutEnabled } from "@/lib/payment-methods";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: `Pago Seguro | ${SITE_NAME}`,
+  title: `Pago Seguro`,
   robots: { index: false },
 };
 

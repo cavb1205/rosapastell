@@ -13,7 +13,8 @@ import { SortSelector } from "@/components/catalog/SortSelector";
 import { SizeFilter } from "@/components/catalog/SizeFilter";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { sanitizeHTML } from "@/lib/sanitize";
-import { SITE_NAME, SITE_URL } from "@/lib/constants";
+import { SITE_NAME, SITE_URL, DEFAULT_OG_IMAGE } from "@/lib/constants";
+import { clampDescription } from "@/lib/seo";
 
 export const revalidate = 300;
 
@@ -30,17 +31,24 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 
   if (!category) return {};
 
-  const description = `Compra ${category.name} en ${SITE_NAME}. ${category.count} estilos disponibles. Envíos a toda Colombia.`;
-  const canonical = `${SITE_URL}/categorias/${slug}`;
+  const styles = `${category.count} ${category.count === 1 ? "estilo disponible" : "estilos disponibles"}`;
+  const wooSummary = category.description
+    ? category.description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+    : "";
+  const base = wooSummary
+    ? `${category.name}: ${wooSummary}`
+    : `Compra ${category.name} en ${SITE_NAME}: pijamas para mujer con ${styles}.`;
+  const description = clampDescription(`${base} Envíos a toda Colombia.`);
+  // Cada página de la paginación es indexable y canónica de sí misma (guía de Google).
+  const canonical = `${SITE_URL}/categorias/${slug}${page > 1 ? `?page=${page}` : ""}`;
   const ogImages = category.image
     ? [{ url: category.image.src, alt: category.name, width: 800, height: 800 }]
-    : [];
+    : [DEFAULT_OG_IMAGE];
 
   return {
-    title: page > 1 ? `${category.name} — Página ${page} | ${SITE_NAME}` : `${category.name} | ${SITE_NAME}`,
+    title: page > 1 ? `${category.name} — Página ${page}` : category.name,
     description,
     alternates: { canonical },
-    ...(page > 1 && { robots: { index: false, follow: true } }),
     openGraph: {
       title: `${category.name} | ${SITE_NAME}`,
       description,

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle, AlertCircle } from "lucide-react";
-import { SITE_NAME, WHATSAPP_URL } from "@/lib/constants";
+import { WHATSAPP_URL } from "@/lib/constants";
 import { cookies } from "next/headers";
 import { getOrder } from "@/lib/woocommerce";
 import type { WooOrder } from "@/types/order";
 
 export const metadata: Metadata = {
-  title: `Estado del pedido | ${SITE_NAME}`,
+  title: `Estado del pedido`,
   robots: { index: false },
 };
 

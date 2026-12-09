@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SITE_NAME, SITE_URL } from "@/lib/constants";
+import { SITE_NAME, SITE_URL, DEFAULT_OG_IMAGE } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: `Política de Privacidad | ${SITE_NAME}`,
+  title: `Política de Privacidad`,
   description: `Conoce cómo ${SITE_NAME} recopila, usa y protege tu información personal.`,
   alternates: { canonical: `${SITE_URL}/politica-de-privacidad` },
   openGraph: {
+    images: [DEFAULT_OG_IMAGE],
     title: `Política de Privacidad | ${SITE_NAME}`,
     description: `Conoce cómo ${SITE_NAME} recopila, usa y protege tu información personal.`,
     url: `${SITE_URL}/politica-de-privacidad`,

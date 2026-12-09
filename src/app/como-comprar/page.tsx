@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SITE_NAME, SITE_URL } from "@/lib/constants";
+import { SITE_NAME, SITE_URL, DEFAULT_OG_IMAGE } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: `Cómo Comprar | ${SITE_NAME}`,
+  title: `Cómo Comprar`,
   description: `Aprende cómo comprar en ${SITE_NAME}. Proceso de compra fácil y seguro con envíos a toda Colombia.`,
   alternates: { canonical: `${SITE_URL}/como-comprar` },
   openGraph: {
+    images: [DEFAULT_OG_IMAGE],
     title: `¿Cómo Comprar? | ${SITE_NAME}`,
     description: `Comprar en Rosa Pastell es fácil: elige tu pijama, selecciona talla, paga online o por WhatsApp. Envíos a todo Colombia.`,
     url: `${SITE_URL}/como-comprar`,

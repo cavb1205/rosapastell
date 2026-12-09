@@ -5,6 +5,10 @@ import { SITE_URL } from "@/lib/constants";
 // Regenerar sitemap cada hora via ISR
 export const revalidate = 3600;
 
+function xmlEscape(value: string): string {
+  return (value || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = SITE_URL.replace(/\/$/, "");
   const now = new Date();
@@ -46,7 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         per_page: 100,
         page,
         status: "publish",
-        _fields: "slug,date_modified",
+        _fields: "slug,date_modified,images",
       }, { revalidate: 3600 });
 
       for (const p of result.data) {
@@ -55,6 +59,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           lastModified: p.date_modified ? new Date(p.date_modified) : now,
           changeFrequency: "weekly",
           priority: 0.7,
+          // Hasta 3 fotos por producto para Google Imágenes. Next no escapa estas URLs
+          // en el XML y las del CDN llevan "&" (?fit=…&ssl=1).
+          images: (p.images ?? []).slice(0, 3).map((img) => xmlEscape(img.src)).filter(Boolean),
         });
       }
 
