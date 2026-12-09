@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from "crypto";
 import { rateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 import { getWooAuthHeader } from "@/lib/woocommerce";
+import { findStoreAccountByEmail } from "@/lib/customer-account";
 
 const WP_URL = process.env.WOOCOMMERCE_URL!;
 
@@ -27,34 +28,30 @@ export async function POST(request: NextRequest) {
 
     const { email, token, password } = parsed.data;
 
-    // Buscar cliente por email
-    const searchRes = await fetch(
-      `${WP_URL}/wp-json/wc/v3/customers?email=${encodeURIComponent(email)}`,
-      { headers: { Authorization: getWooAuthHeader() } },
-    );
-
-    if (!searchRes.ok) {
+    // Buscar la cuenta (minorista o mayorista) por email
+    let customer;
+    try {
+      customer = await findStoreAccountByEmail(email);
+    } catch (err) {
+      console.error("[reset-password] Error buscando la cuenta:", err);
       return NextResponse.json(
         { error: "Error al verificar el enlace." },
         { status: 500 },
       );
     }
-
-    const customers = await searchRes.json();
-    if (!customers.length) {
+    if (!customer) {
       return NextResponse.json(
         { error: "El enlace no es válido o ya expiró." },
         { status: 400 },
       );
     }
 
-    const customer = customers[0];
     const meta = customer.meta_data || [];
 
-    const storedHash = meta.find((m: { key: string }) => m.key === "_rp_reset_token")?.value;
-    const expiry = meta.find((m: { key: string }) => m.key === "_rp_reset_expiry")?.value;
+    const storedHash = meta.find((m) => m.key === "_rp_reset_token")?.value;
+    const expiry = meta.find((m) => m.key === "_rp_reset_expiry")?.value;
 
-    if (!storedHash || !expiry) {
+    if (typeof storedHash !== "string" || !storedHash || typeof expiry !== "string" || !expiry) {
       return NextResponse.json(
         { error: "El enlace no es válido o ya expiró." },
         { status: 400 },

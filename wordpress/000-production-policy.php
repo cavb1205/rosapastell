@@ -13,6 +13,17 @@ add_filter('pre_option_default_role', function() { return 'customer'; }, PHP_INT
 add_filter('wp_is_application_passwords_available_for_user', function($available, $user) {
     return $available && $user instanceof WP_User && user_can($user, 'manage_options');
 }, PHP_INT_MAX, 2);
+// www account recovery: let the WooCommerce customers API manage wholesale accounts too
+// (core allows only customer/subscriber). Only roles that still grant nothing beyond
+// reading are added, so a role later given shop capabilities drops out automatically.
+add_filter('woocommerce_rest_customer_allowed_roles', function($roles) {
+    foreach (['mayorista', 'wholesale_customer', 'wholesale', 'b2b_customer'] as $slug) {
+        $role = get_role($slug);
+        $caps = $role ? array_keys(array_filter((array) $role->capabilities)) : null;
+        if ($caps && !array_diff($caps, ['read', 'level_0'])) { $roles[] = $slug; }
+    }
+    return array_values(array_unique((array) $roles));
+}, PHP_INT_MAX);
 add_filter('jetpack_is_staging_site', '__return_true', PHP_INT_MAX);
 // Headless store: do not expose a second, unguarded native checkout route.
 add_filter('rest_pre_dispatch',function($result,$server,$request) {
