@@ -62,7 +62,8 @@ check(array_slice($allowed, 0, 2) === ['customer', 'subscriber'], 'Core defaults
 // The rest of the policy is unchanged.
 check(apply('pre_wp_mail', null) === false, 'Local mail stays disabled');
 check(apply('jetpack_is_staging_site', false) === true, 'Jetpack stays in staging mode');
+check(apply('pre_option_jetpack_sync_settings_disable', false) === 1, 'Jetpack Sync is off (nothing can reach WordPress.com)');
 check(apply('pre_http_request', false, [], 'https://public-api.wordpress.com/') instanceof WP_Error, 'Outbound to WordPress.com stays blocked');
 check(apply('pre_http_request', false, [], 'https://api.wordpress.org/') === false, 'Approved outbound host still allowed');
 
-echo json_encode(['passed' => true, 'app_passwords' => 'administrators_only', 'outbound_policy_unchanged' => true, 'wholesale_recovery' => true])."\n";
+echo json_encode(['passed' => true, 'app_passwords' => 'administrators_only', 'outbound_policy_unchanged' => true, 'wholesale_recovery' => true, 'jetpack_sync' => 'off'])."\n";

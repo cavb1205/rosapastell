@@ -25,6 +25,10 @@ add_filter('woocommerce_rest_customer_allowed_roles', function($roles) {
     return array_values(array_unique((array) $roles));
 }, PHP_INT_MAX);
 add_filter('jetpack_is_staging_site', '__return_true', PHP_INT_MAX);
+// Jetpack Sync: staging mode plus the outbound allowlist mean nothing ever reaches WordPress.com,
+// so Sync only queued every product/order change in wp_options and discarded it after 2 h.
+// Turn it off. The image CDN (i0.wp.com) does not depend on Sync.
+add_filter('pre_option_jetpack_sync_settings_disable', function() { return 1; }, PHP_INT_MAX);
 // Headless store: do not expose a second, unguarded native checkout route.
 add_filter('rest_pre_dispatch',function($result,$server,$request) {
     if (str_starts_with($request->get_route(),'/wc/store/')) return new WP_Error('rp_headless_checkout','Checkout available only on the storefront.',['status'=>403]);
