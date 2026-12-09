@@ -27,3 +27,22 @@ export function productMetaDescription(name: string, summary: string, price: str
   const room = META_DESCRIPTION_MAX - tail.length;
   return clampDescription(head, room) + tail;
 }
+
+/**
+ * Descripción de categoría a partir del texto de WooCommerce: usa frases completas
+ * (nunca corta a mitad de frase si puede evitarlo) y añade el envío si cabe.
+ */
+export function categoryMetaDescription(summary: string, fallback: string): string {
+  const tail = " Envíos a toda Colombia.";
+  const clean = summary.replace(/\s+/g, " ").trim();
+  if (!clean) return clampDescription(fallback + tail);
+  const sentences = clean.match(/[^.!?]+[.!?]+(\s|$)/g)?.map((s) => s.trim()) ?? [clean];
+  let text = "";
+  for (const s of sentences) {
+    const next = text ? `${text} ${s}` : s;
+    if (next.length + tail.length > META_DESCRIPTION_MAX) break;
+    text = next;
+  }
+  if (text) return text + tail;
+  return clampDescription(sentences[0]);
+}
