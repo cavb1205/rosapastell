@@ -19,6 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/colecciones`,             lastModified: now, changeFrequency: "weekly",  priority: 0.9 },
     { url: `${base}/nosotros`,               lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: `${base}/como-comprar`,             lastModified: now, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${base}/contacto`,                 lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/politica-de-privacidad`,   lastModified: now, changeFrequency: "yearly",  priority: 0.3 },
     { url: `${base}/politica-de-devoluciones`, lastModified: now, changeFrequency: "yearly",  priority: 0.3 },
   ];

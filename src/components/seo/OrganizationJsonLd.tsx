@@ -1,4 +1,4 @@
-import { SITE_NAME, SITE_URL, SOCIAL_LINKS, WHATSAPP_NUMBER } from "@/lib/constants";
+import { SITE_NAME, SITE_URL, SOCIAL_LINKS, STORE_LOCATION } from "@/lib/constants";
 
 export function OrganizationJsonLd() {
   const jsonLd = {
@@ -10,23 +10,31 @@ export function OrganizationJsonLd() {
     image: `${SITE_URL}/logo-rosapastell.png`,
     description: "Tienda de pijamas para mujer en Ibagué, Colombia. Más de 10 años vistiendo tus sueños. Envíos a todo el país.",
     priceRange: "$$",
+    telephone: STORE_LOCATION.phoneE164,
     address: {
       "@type": "PostalAddress",
-      addressLocality: "Ibagué",
-      addressRegion: "Tolima",
-      addressCountry: "CO",
+      streetAddress: STORE_LOCATION.streetAddress,
+      addressLocality: STORE_LOCATION.locality,
+      addressRegion: STORE_LOCATION.region,
+      addressCountry: STORE_LOCATION.country,
     },
     geo: {
       "@type": "GeoCoordinates",
-      latitude: 4.438889,
-      longitude: -75.232222,
+      latitude: STORE_LOCATION.latitude,
+      longitude: STORE_LOCATION.longitude,
     },
+    hasMap: STORE_LOCATION.mapsUrl,
+    openingHoursSpecification: STORE_LOCATION.openingHoursSpecification.map((h) => ({
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: h.dayOfWeek,
+      opens: h.opens,
+      closes: h.closes,
+    })),
     contactPoint: [
       {
         "@type": "ContactPoint",
-        telephone: `+${WHATSAPP_NUMBER}`,
+        telephone: STORE_LOCATION.phoneE164,
         contactType: "customer service",
-        contactOption: "TollFree",
         areaServed: "CO",
         availableLanguage: "Spanish",
       },
@@ -35,6 +43,7 @@ export function OrganizationJsonLd() {
       SOCIAL_LINKS.facebook,
       SOCIAL_LINKS.instagram,
       SOCIAL_LINKS.tiktok,
+      STORE_LOCATION.mapsUrl,
     ],
     hasOfferCatalog: {
       "@type": "OfferCatalog",

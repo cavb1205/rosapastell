@@ -40,7 +40,7 @@ const nextConfig: NextConfig = {
               "img-src 'self' data: blob: https://www.rosapastell.com https://api.rosapastell.com https://i0.wp.com https://i1.wp.com https://i2.wp.com https://www.google-analytics.com",
               "font-src 'self' data:",
               "connect-src 'self' https://api.rosapastell.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://stats.g.doubleclick.net https://checkout.wompi.co https://vitals.vercel-insights.com",
-              "frame-src 'self' https://checkout.wompi.co",
+              "frame-src 'self' https://checkout.wompi.co https://maps.google.com https://www.google.com",
               "object-src 'none'",
               "base-uri 'self'",
             ].join("; "),

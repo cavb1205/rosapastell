@@ -54,6 +54,7 @@ export const NAV_LINKS = [
   { href: "/colecciones", label: "Colecciones" },
   { href: "/nosotros", label: "Nosotros" },
   { href: "/como-comprar", label: "Cómo Comprar" },
+  { href: "/contacto", label: "Contacto" },
 ] as const;
 
 export const SOCIAL_LINKS = {
@@ -69,3 +70,30 @@ export const DEFAULT_OG_IMAGE = {
   height: 630,
   alt: "Rosa Pastell — Pijamas para Mujer en Colombia",
 };
+
+/**
+ * Punto de venta físico: los mismos datos del Perfil de Empresa de Google
+ * (Maps "RosaPastell", cid 11175362690378420074). Si cambian allá, cambiarlos aquí.
+ */
+export const STORE_LOCATION = {
+  streetAddress: "Carrera 21 #63-19, barrio Ambalá",
+  locality: "Ibagué",
+  region: "Tolima",
+  country: "CO",
+  latitude: 4.4488735,
+  longitude: -75.2019173,
+  phoneDisplay: "+57 315 608 2381",
+  phoneE164: "+573156082381",
+  mapsUrl: "https://maps.google.com/?cid=11175362690378420074",
+  directionsUrl: "https://www.google.com/maps/dir/?api=1&destination=4.4488735%2C-75.2019173",
+  embedUrl: "https://maps.google.com/maps?q=4.4488735,-75.2019173&z=17&output=embed",
+  hours: [
+    { label: "Lunes a viernes", value: "8:00 a. m. – 6:00 p. m." },
+    { label: "Sábado", value: "8:00 a. m. – 12:00 m." },
+    { label: "Domingo", value: "Cerrado" },
+  ],
+  openingHoursSpecification: [
+    { dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], opens: "08:00", closes: "18:00" },
+    { dayOfWeek: ["Saturday"], opens: "08:00", closes: "12:00" },
+  ],
+} as const;

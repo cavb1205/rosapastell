@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Mail, Phone } from "lucide-react";
-import { WHATSAPP_NUMBER, SOCIAL_LINKS, SITE_NAME } from "@/lib/constants";
+import { Clock, MapPin, Phone } from "lucide-react";
+import { WHATSAPP_NUMBER, SOCIAL_LINKS, SITE_NAME, STORE_LOCATION } from "@/lib/constants";
 import { Logo } from "@/components/ui/Logo";
 
 export function Footer() {
@@ -80,12 +80,34 @@ export function Footer() {
                   rel="noopener noreferrer"
                   className="hover:text-burgundy-500 transition-colors"
                 >
-                  +57 315 608 2381
+                  {STORE_LOCATION.phoneDisplay}
                 </a>
               </li>
-              <li className="flex items-center gap-2 text-sm text-warm-600">
-                <Mail className="h-4 w-4 flex-shrink-0" />
-                <span>Ibagué, Tolima, Colombia</span>
+              <li className="flex items-start gap-2 text-sm text-warm-600">
+                <MapPin className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <a
+                  href={STORE_LOCATION.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-burgundy-500 transition-colors"
+                >
+                  {STORE_LOCATION.streetAddress}
+                  <br />
+                  {STORE_LOCATION.locality}, {STORE_LOCATION.region}
+                </a>
+              </li>
+              <li className="flex items-start gap-2 text-sm text-warm-600">
+                <Clock className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <span>
+                  L–V 8 a. m.–6 p. m.
+                  <br />
+                  Sáb 8 a. m.–12 m.
+                </span>
+              </li>
+              <li className="text-sm">
+                <Link href="/contacto" className="font-semibold text-burgundy-600 hover:text-burgundy-700 transition-colors">
+                  Cómo llegar →
+                </Link>
               </li>
             </ul>
           </div>
