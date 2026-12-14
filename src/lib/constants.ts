@@ -84,6 +84,8 @@ export const STORE_LOCATION = {
   longitude: -75.2019173,
   phoneDisplay: "+57 315 608 2381",
   phoneE164: "+573156082381",
+  /** Código de tienda del Perfil de Empresa (Administrador de Perfiles → "Código de tienda"). Lo usa /local-inventory.xml. */
+  googleStoreCode: "12704351363620126183",
   mapsUrl: "https://maps.google.com/?cid=11175362690378420074",
   directionsUrl: "https://www.google.com/maps/dir/?api=1&destination=4.4488735%2C-75.2019173",
   embedUrl: "https://maps.google.com/maps?q=4.4488735,-75.2019173&z=17&output=embed",
