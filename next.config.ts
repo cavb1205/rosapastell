@@ -51,6 +51,16 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // ── Dominio técnico de Vercel ────────────────────────────────────────
+      // Google llegó a indexar new-rosapastell.vercel.app (duplicado de www).
+      // Las páginas van a www; /api/ se deja tal cual por si algún webhook
+      // externo (WooCommerce, Wompi) todavía apunta a este host.
+      {
+        source: "/:path((?!api/).*)",
+        has: [{ type: "host", value: "new-rosapastell.vercel.app" }],
+        destination: "https://www.rosapastell.com/:path",
+        permanent: true,
+      },
       // ── Productos ─────────────────────────────────────────────────────────
       // WordPress: /shop/{categoria}/{slug}/  →  /producto/{slug}
       {
