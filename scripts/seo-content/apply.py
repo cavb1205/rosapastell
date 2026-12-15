@@ -6,7 +6,7 @@ Uso: python3 apply.py <env-file> <out-dir> categories|products [--dry-run]
 """
 import base64, json, os, re, ssl, sys, time, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from product_description import build, text
+from product_description import build, christmas_family, text
 
 env_file, out_dir, what = sys.argv[1:4]
 dry = "--dry-run" in sys.argv
@@ -58,11 +58,18 @@ else:
         if page >= int(h["X-WP-TotalPages"]): break
         page += 1
     limit = next((int(a.split("=")[1]) for a in sys.argv if a.startswith("--limit=")), None)
+    # --regenerate=<slug-categoría>: rehace también las descripciones que generó este
+    # mismo script (p. ej. tras renombrar productos); nunca toca textos escritos a mano.
+    regen = {a.split("=", 1)[1] for a in sys.argv if a.startswith("--regenerate=")}
     for p in products[:limit]:
-        if not p["categories"] or not placeholder(p["description"], p["name"]):
+        cat = p["categories"][0] if p["categories"] else None
+        ours = cat and cat["slug"] in regen and "es parte de la línea" in p["description"]
+        if not cat or not (placeholder(p["description"], p["name"]) or ours):
             skipped += 1; continue
-        cat = p["categories"][0]
-        new = build(p, cat, exchange=not p["on_sale"] and cat["slug"] != "scrunchies")
+        extra = christmas_family(p, products) if cat["slug"] == "pijama-navidad" else ""
+        new = build(p, cat, exchange=not p["on_sale"] and cat["slug"] != "scrunchies", extra=extra)
+        if text(new) == text(p["description"]):
+            skipped += 1; continue
         if not dry:
             for attempt in range(3):
                 try:

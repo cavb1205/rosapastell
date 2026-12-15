@@ -60,7 +60,8 @@ def sizes_line(options):
 NO_FABRIC_LINE = {"deportivo-wiktoria", "scrunchies"}
 
 
-def build(product, category, exchange=True):
+def build(product, category, exchange=True, extra=""):
+    """extra: párrafo HTML opcional (ya escapado) que va antes del cierre de envíos."""
     name = html.escape(text(product["name"]))
     cat_name = html.escape(text(category["name"]))
     short = text(product.get("short_description"))
@@ -91,7 +92,7 @@ def build(product, category, exchange=True):
             items.append(f"<li><strong>Colores:</strong> {html.escape(join_es(opts))}</li>")
         else:
             items.append(f"<li><strong>Diseños disponibles:</strong> {html.escape(join_es(opts))}</li>")
-    body = intro + (f"<ul>{''.join(items)}</ul>" if items else "")
+    body = intro + (f"<ul>{''.join(items)}</ul>" if items else "") + extra
 
     outro = "<p>Hacemos envíos a toda Colombia."
     if exchange:
@@ -100,3 +101,31 @@ def build(product, category, exchange=True):
                   ' Consulta la <a href="/politica-de-devoluciones">política de cambios</a>.')
     outro += "</p>"
     return body + outro
+
+
+XMAS = re.compile(r"^Pijama Navidad (Familia )?(Dama|Hombre|Infantil) (?:(Short|Pantalón) )?(.+?)(?: Tallas? \d.*)?$", re.I)
+XMAS_FOR = {"dama": "mujer", "hombre": "hombre", "infantil": "niños y niñas"}
+
+
+def christmas_family(product, products):
+    """Pijamas de Navidad: indica para quién es y enlaza el mismo diseño en las otras
+    versiones (dama, hombre, infantil) de la misma serie, según los nombres reales."""
+    m = XMAS.match(text(product["name"]))
+    if not m:
+        return ""
+    serie, who, garment, design = m.groups()
+    out = f"Es una pijama de Navidad para {XMAS_FOR[who.lower()]}."
+    links = []
+    for o in products:
+        mo = XMAS.match(text(o["name"]))
+        # Los modelos con "Short"/"Pantalón" en el nombre son de otras temporadas: no se emparejan.
+        if (o["id"] == product["id"] or not mo or garment or mo.group(3) or bool(mo.group(1)) != bool(serie)
+                or mo.group(4).lower() != design.lower()):
+            continue
+        links.append((mo.group(2).lower(), f'<a href="/producto/{o["slug"]}">{html.escape(text(o["name"]))}</a>'))
+    if links:
+        order = {"dama": 0, "hombre": 1, "infantil": 2}
+        links.sort(key=lambda x: order[x[0]])
+        out += (f" El diseño {html.escape(design)} también está disponible en {join_es([l for _, l in links])},"
+                " para que toda la familia use la misma pijama en Navidad.")
+    return f"<p>{out}</p>"
