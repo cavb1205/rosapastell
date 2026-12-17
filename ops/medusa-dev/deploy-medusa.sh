@@ -30,7 +30,7 @@ for i in $(seq 1 30); do podman exec rosa-medusa-dev-postgres pg_isready -U medu
 
 # Migraciones explícitas, con los mismos topes de memoria.
 podman run --rm --network rosa-medusa-dev --ip 10.89.77.21 --env-file "$ENVF" \
-  --memory 768m --memory-swap 768m --cpus 1 --oom-score-adj=1000 \
+  --memory 768m --memory-swap 768m --cpus 0.65 --cpu-shares 64 --oom-score-adj=1000 \
   "$IMAGE" /app/node_modules/.bin/medusa db:migrate
 
 systemctl stop rosa-medusa-dev-server 2>/dev/null || true
@@ -38,7 +38,7 @@ podman rm -f rosa-medusa-dev-server >/dev/null 2>&1 || true
 podman create --name rosa-medusa-dev-server \
   --network rosa-medusa-dev --ip 10.89.77.20 -p 127.0.0.1:19000:9000 \
   --env-file "$ENVF" \
-  --memory 768m --memory-swap 768m --cpus 1 --oom-score-adj=1000 \
+  --memory 768m --memory-swap 768m --cpus 0.65 --cpu-shares 64 --oom-score-adj=1000 \
   "$IMAGE" >/dev/null
 echo "$TAG" > "$BASE/server-image-tag"
 echo "creado rosa-medusa-dev-server con $IMAGE (iniciar con: systemctl start rosa-medusa-dev-server)"

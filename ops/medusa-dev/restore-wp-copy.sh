@@ -23,7 +23,7 @@ rm -rf "${BASE:?}/mysql" && install -d -m 700 "$BASE/mysql"
 
 podman run -d --name "$NAME" \
   --network none \
-  --memory 768m --memory-swap 768m --cpus 1 \
+  --memory 768m --memory-swap 768m --cpus 0.5 --cpu-shares 64 \
   --oom-score-adj=1000 \
   -v "$BASE/mysql:/var/lib/mysql" \
   -v "$BASE/secrets/mysql-root:/run/secrets/mysql-root:ro" \
