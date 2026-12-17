@@ -1,0 +1,11 @@
+[Unit]
+Description=Rosa Medusa dev: wpcopy (aislado, no producción)
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/podman start --attach rosa-medusa-dev-wpcopy
+ExecStop=/usr/bin/podman stop --time 30 rosa-medusa-dev-wpcopy
+Restart=no
+TimeoutStopSec=45
+OOMScoreAdjust=1000
