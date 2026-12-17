@@ -3,6 +3,7 @@
 # Ejecutar como root. Idempotente. No toca nginx ni servicios de producción.
 # Nada se publica en puertos: los contenedores solo se ven dentro de la red
 # dedicada rosa-medusa-dev. Si falta RAM, estos contenedores mueren primero.
+# Redis usa noeviction: Medusa (BullMQ, bloqueos, workflows) no tolera que se borren claves.
 set -euo pipefail
 
 BASE=/var/lib/rosa-medusa-dev
@@ -24,7 +25,7 @@ podman container exists rosa-medusa-dev-postgres || podman create --name rosa-me
 
 podman container exists rosa-medusa-dev-redis || podman create --name rosa-medusa-dev-redis \
   --network rosa-medusa-dev --memory 64m --memory-swap 64m --cpus 0.5 --oom-score-adj=1000 \
-  "$REDIS_IMAGE" redis-server --maxmemory 48mb --maxmemory-policy allkeys-lru --save "" --appendonly no
+  "$REDIS_IMAGE" redis-server --maxmemory 48mb --maxmemory-policy noeviction --save "" --appendonly no
 
 for u in postgres redis wpcopy; do
   install -m 644 "$(dirname "$0")/rosa-medusa-dev-$u.service" /etc/systemd/system/
