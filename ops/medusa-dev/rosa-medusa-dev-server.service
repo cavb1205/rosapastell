@@ -1,0 +1,12 @@
+[Unit]
+Description=Rosa Medusa dev: server (aislado, no producción)
+After=local-fs.target rosa-medusa-dev-postgres.service rosa-medusa-dev-redis.service
+Requires=rosa-medusa-dev-postgres.service rosa-medusa-dev-redis.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/podman start --attach rosa-medusa-dev-server
+ExecStop=/usr/bin/podman stop --time 30 rosa-medusa-dev-server
+Restart=no
+TimeoutStopSec=45
+OOMScoreAdjust=1000

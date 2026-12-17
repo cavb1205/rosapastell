@@ -15,8 +15,10 @@ install -d -m 700 "$BASE" "$BASE/postgres" "$BASE/secrets"
 
 podman network exists rosa-medusa-dev || podman network create --internal=false --subnet 10.89.77.0/24 rosa-medusa-dev >/dev/null
 
+# La red no tiene DNS (no se instalan paquetes en el host): IPs fijas.
+#   postgres 10.89.77.10 · redis 10.89.77.11 · medusa 10.89.77.20
 podman container exists rosa-medusa-dev-postgres || podman create --name rosa-medusa-dev-postgres \
-  --network rosa-medusa-dev --memory 400m --memory-swap 400m --cpus 1 --oom-score-adj=1000 \
+  --network rosa-medusa-dev --ip 10.89.77.10 --memory 400m --memory-swap 400m --cpus 1 --oom-score-adj=1000 \
   -v "$BASE/postgres:/var/lib/postgresql/data" \
   -v "$BASE/secrets/postgres:/run/secrets/postgres:ro" \
   -e POSTGRES_USER=medusa -e POSTGRES_DB=medusa -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres \
@@ -24,10 +26,10 @@ podman container exists rosa-medusa-dev-postgres || podman create --name rosa-me
   -c effective_cache_size=256MB -c synchronous_commit=off
 
 podman container exists rosa-medusa-dev-redis || podman create --name rosa-medusa-dev-redis \
-  --network rosa-medusa-dev --memory 64m --memory-swap 64m --cpus 0.5 --oom-score-adj=1000 \
+  --network rosa-medusa-dev --ip 10.89.77.11 --memory 64m --memory-swap 64m --cpus 0.5 --oom-score-adj=1000 \
   "$REDIS_IMAGE" redis-server --maxmemory 48mb --maxmemory-policy noeviction --save "" --appendonly no
 
-for u in postgres redis wpcopy; do
+for u in postgres redis wpcopy server; do
   install -m 644 "$(dirname "$0")/rosa-medusa-dev-$u.service" /etc/systemd/system/
 done
 systemctl daemon-reload   # los servicios NO se habilitan al arranque: se inician a mano
