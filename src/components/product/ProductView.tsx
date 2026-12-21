@@ -5,6 +5,8 @@ import type { WooProduct, WooVariation } from "@/types/product";
 import { ProductGallery } from "./ProductGallery";
 import { ProductDetail } from "./ProductDetail";
 import { getVariationAxes, findVariation } from "@/lib/variations";
+import { useLiveStock } from "@/hooks/useLiveStock";
+import { withLiveProduct, withLiveVariations } from "@/lib/live-stock-merge";
 
 interface ProductViewProps {
   product: WooProduct;
@@ -15,8 +17,16 @@ interface ProductViewProps {
  * Envuelve galería + detalle para compartir la selección de variantes: al elegir
  * un color, la galería salta a la imagen de esa variación (si tiene una propia).
  */
-export function ProductView({ product, variations }: ProductViewProps) {
-  const axes = useMemo(() => getVariationAxes(product), [product]);
+export function ProductView({ product: cachedProduct, variations: cachedVariations }: ProductViewProps) {
+  // La ficha llega de caché (hasta 24 h); el stock se superpone al día para que
+  // tallas, "últimas unidades" y el tope del carrito reflejen el inventario real.
+  const live = useLiveStock(cachedProduct.id);
+  const product = useMemo(() => withLiveProduct(cachedProduct, live), [cachedProduct, live]);
+  const variations = useMemo(
+    () => withLiveVariations(cachedVariations, live, cachedProduct.id),
+    [cachedVariations, live, cachedProduct.id]
+  );
+  const axes = useMemo(() => getVariationAxes(cachedProduct), [cachedProduct]);
   const [selection, setSelection] = useState<Record<string, string>>({});
 
   const selectedVariation = useMemo(

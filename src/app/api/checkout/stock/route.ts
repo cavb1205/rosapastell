@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { rateLimit } from "@/lib/rate-limit";
-import { findInsufficientStock } from "@/lib/stock";
+import { findStockShortfalls } from "@/lib/stock";
 import { MAX_CART_LINES, MAX_ITEM_QUANTITY } from "@/lib/checkout-limits";
 
 /**
@@ -33,10 +33,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   }
 
-  // Índices (alineados con el array enviado) de los ítems sin stock suficiente.
+  // Índices (alineados con el array enviado) de los ítems sin stock suficiente
+  // y, en el mismo orden, cuántas unidades quedan de cada uno (0 = agotado).
   try {
-    const outOfStock = await findInsufficientStock(parsed.data.items);
-    return NextResponse.json({ outOfStock });
+    const shortfalls = await findStockShortfalls(parsed.data.items);
+    return NextResponse.json({
+      outOfStock: shortfalls.map(({ index }) => index),
+      available: shortfalls.map(({ available }) => available),
+    });
   } catch {
     return NextResponse.json({ error: "No pudimos verificar la disponibilidad." }, { status: 503 });
   }

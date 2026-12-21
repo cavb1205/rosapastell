@@ -79,15 +79,15 @@ async function fetchStockMap(
 }
 
 /**
- * Índices de los line_items SIN stock suficiente AHORA (pre-creación del pedido).
- * Bloquea ítems agotados o cuya cantidad supera el stock, salvo que el producto
- * permita backorders (decisión explícita del dueño).
+ * Ítems SIN stock suficiente AHORA (pre-creación del pedido), con las unidades
+ * que quedan (0 si está agotado). Bloquea ítems agotados o cuya cantidad supera
+ * el stock, salvo que el producto permita backorders (decisión explícita del dueño).
  */
-export async function findInsufficientStock(
+export async function findStockShortfalls(
   lineItems: OrderLineItem[]
-): Promise<number[]> {
+): Promise<{ index: number; available: number }[]> {
   const stockMap = await fetchStockMap(lineItems);
-  const insufficient: number[] = [];
+  const shortfalls: { index: number; available: number }[] = [];
   const quantities = new Map<string, number>();
   for (const item of lineItems) quantities.set(keyOf(item), (quantities.get(keyOf(item)) ?? 0) + item.quantity);
 
@@ -97,15 +97,24 @@ export async function findInsufficientStock(
     if (data.backorders_allowed === true) return;
 
     if (data.stock_status === "outofstock") {
-      insufficient.push(index);
+      shortfalls.push({ index, available: 0 });
       return;
     }
     if (data.manage_stock && typeof data.stock_quantity === "number") {
-      if (quantities.get(keyOf(item))! > data.stock_quantity) insufficient.push(index);
+      if (quantities.get(keyOf(item))! > data.stock_quantity) {
+        shortfalls.push({ index, available: Math.max(0, data.stock_quantity) });
+      }
     }
   });
 
-  return insufficient;
+  return shortfalls;
+}
+
+/** Índices de los line_items SIN stock suficiente AHORA. */
+export async function findInsufficientStock(
+  lineItems: OrderLineItem[]
+): Promise<number[]> {
+  return (await findStockShortfalls(lineItems)).map(({ index }) => index);
 }
 
 /**

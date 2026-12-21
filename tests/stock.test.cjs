@@ -43,3 +43,9 @@ test('inherited parent stock is left for the atomic backend aggregation',async()
   const {findInsufficientStock}=load(async()=>({ok:true,json:async()=>[{...row,manage_stock:'parent',stock_quantity:null}]}));
   assert.equal((await findInsufficientStock([item])).length,0);
 });
+test('checkout warning reports how many units are left', async () => {
+  const { findStockShortfalls } = load(async () => ({ ok: true, json: async () => [{ ...row, stock_quantity: 30 }] }));
+  assert.deepEqual(JSON.parse(JSON.stringify(await findStockShortfalls([{ ...item, quantity: 40 }]))), [{ index: 0, available: 30 }]);
+  const soldOut = load(async () => ({ ok: true, json: async () => [{ ...row, stock_status: 'outofstock', stock_quantity: -2 }] }));
+  assert.deepEqual(JSON.parse(JSON.stringify(await soldOut.findStockShortfalls([item]))), [{ index: 0, available: 0 }]);
+});

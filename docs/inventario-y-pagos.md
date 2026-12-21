@@ -35,6 +35,38 @@ El cron local ejecuta tareas cada minuto; `wp-cron.php` público sigue bloqueado
 - Una vez aceptadas escrituras de clientes en el VPS nuevo, nunca volver a una
   base antigua como reversión: se perderían los pedidos posteriores.
 
+### Stock mostrado en la ficha (21 de diciembre de 2026)
+
+Lo que el cliente **ve** y lo que el sistema **acepta** van por caminos
+separados:
+
+- **Lo que acepta:** solo el endpoint del MU-plugin decide, con candado por
+  prenda y descontando lo reservado. Nada de lo que sigue lo cambia.
+- **Lo que ve:** la ficha vive hasta 24 h en caché, para aguantar los rastreos
+  completos del catálogo. Las tallas, el aviso de «últimas unidades» y el tope
+  del botón se superponen con `GET /api/stock/[productId]`. La ficha lo consulta
+  al abrirse, al volver a la pestaña y cada 30 s mientras está visible.
+- **Retraso máximo del stock mostrado:** unos 15 s del CDN, más unos 10 s de
+  memoria por instancia, más hasta 30 s de intervalo en la pestaña abierta.
+  No depende de los webhooks.
+- **Carga en un lanzamiento:**
+  - el CDN responde la gran mayoría de las consultas, sin
+    stale-while-revalidate;
+  - cada instancia comparte la lectura en curso por prenda;
+  - para WordPress, una prenda cuesta unas pocas lecturas cada 15 s, no una
+    por visitante.
+- **Si la consulta falla:** se conserva el último dato. Nunca se marca
+  «agotado» por un error.
+- **Pedidos y caché de la ficha:** los webhooks de pedido refrescan la ficha
+  **en segundo plano**. Un pedido mayorista de muchas prendas ya no deja a los
+  siguientes visitantes esperando a WordPress. Los cambios hechos en el admin
+  (precio, fotos, publicación) sí se ven de inmediato.
+- **Aviso del checkout:** dice cuántas unidades quedan («pediste 40, quedan
+  30»), no solo «agotado».
+- **Recargas en el checkout:** la clave anti-duplicado se guarda en la pestaña
+  durante 30 min. Si la respuesta se pierde y el cliente recarga y confirma el
+  mismo carrito, recibe el pedido ya creado en vez de uno nuevo.
+
 SSL ya se renovó realmente en el nuevo VPS, conservando cuenta/clave, con
 renovación automática habilitada; vence el 21 de enero de 2027. Los respaldos
 locales cifrados están programados cada hora; se verificaron la copia inicial

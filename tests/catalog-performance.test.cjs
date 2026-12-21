@@ -168,7 +168,7 @@ test('listing invalidation is stale-while-revalidate, never a blocking purge', (
   ]));
 });
 
-test('order invalidation expires only the products in the order', async () => {
+test('order invalidation refreshes only the products in the order, in the background', async () => {
   const asked = [];
   const { mod, calls } = revalidationHarness(async ids => {
     asked.push(ids);
@@ -176,11 +176,22 @@ test('order invalidation expires only the products in the order', async () => {
   });
   await mod.revalidateOrderStock([{ product_id: 11, variation_id: 21 }, { product_id: 12 }, { product_id: 11 }]);
   assert.deepEqual(asked, [[11, 12, 11]]);
-  const expiring = calls.filter(([kind, , profile]) => kind === 'tag' && profile?.expire === 0).map(c => c[1]);
-  assert.deepEqual(expiring, ['product-slug:pijama-qa', 'product-slug:niña-qa', 'product-id:11', 'product-id:12']);
-  assert.deepEqual(calls.filter(c => c[0] === 'path').map(c => c[1]), ['/producto/pijama-qa', '/producto/ni%c3%b1a-qa']);
+  // El stock mostrado llega al día por /api/stock; un pedido mayorista en pleno
+  // lanzamiento no debe dejar a los siguientes visitantes esperando a WordPress.
+  const background = calls.filter(([kind, name, profile]) => kind === 'tag' && profile === 'max' && name.startsWith('product-')).map(c => c[1]);
+  assert.deepEqual(background, ['product-slug:pijama-qa', 'product-slug:niña-qa', 'product-id:11', 'product-id:12']);
+  assert.ok(!calls.some(c => c[2]?.expire === 0));
+  assert.deepEqual(calls.filter(c => c[0] === 'path'), []);
   assert.ok(calls.some(c => c[1] === 'catalog-products' && c[2] === 'max'));
   assert.ok(!calls.some(c => c[1] === 'catalog-products' && c[2]?.expire === 0));
+});
+
+test('a product edit in the admin is visible to the next visitor', () => {
+  const { mod, calls } = revalidationHarness();
+  mod.revalidateProducts({ slugs: ['pijama-qa'], ids: [11] });
+  assert.equal(JSON.stringify(calls), JSON.stringify([
+    ['tag', 'product-slug:pijama-qa', { expire: 0 }], ['path', '/producto/pijama-qa'], ['tag', 'product-id:11', { expire: 0 }],
+  ]));
 });
 
 test('order invalidation survives a failed slug lookup and skips empty orders', async () => {

@@ -44,12 +44,42 @@ function calcDiscount(coupon: AppliedCoupon, subtotal: number): number {
 
 const WOMPI_ENABLED = isWompiCheckoutEnabled();
 
+// Intento de compra guardado por pestaña (sobrevive a una recarga). Caduca a
+// los 30 min, el mismo plazo de la reserva de inventario.
+const ATTEMPT_KEY = "rp-checkout-attempt";
+const ATTEMPT_TTL_MS = 30 * 60 * 1000;
+
+function readSavedAttempt(): { payload: string; key: string } | null {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(ATTEMPT_KEY) ?? "null");
+    if (!raw || typeof raw.payload !== "string" || typeof raw.key !== "string") return null;
+    if (typeof raw.at !== "number" || Date.now() - raw.at > ATTEMPT_TTL_MS) return null;
+    return { payload: raw.payload, key: raw.key };
+  } catch {
+    return null;
+  }
+}
+
+function saveAttempt(attempt: { payload: string; key: string }) {
+  try {
+    sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify({ payload: attempt.payload, key: attempt.key, at: Date.now() }));
+  } catch {
+    // Sin sessionStorage (modo privado estricto): queda la clave en memoria.
+  }
+}
+
+function clearSavedAttempt() {
+  try {
+    sessionStorage.removeItem(ATTEMPT_KEY);
+  } catch {}
+}
+
 export function CheckoutClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [stockError, setStockError] = useState(false);
   const [prefilled, setPrefilled] = useState(false);
-  const checkoutAttempt = useRef<{ payload: string; key: string } | null>(null);
+  const checkoutAttempt = useRef<{ payload: string; key: string; saved?: boolean } | null>(null);
   // Aviso temprano: nombres de ítems del carrito que ya están agotados (G5).
   const [unavailable, setUnavailable] = useState<string[]>([]);
 
@@ -136,12 +166,15 @@ export function CheckoutClient() {
       signal: controller.signal,
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { outOfStock?: number[] } | null) => {
+      .then((data: { outOfStock?: number[]; available?: number[] } | null) => {
         if (!data?.outOfStock) return;
         const names = data.outOfStock
-          .map((idx) => items[idx])
-          .filter((it) => Boolean(it))
-          .map((it) => `${it.name} (${variantSummary(it.attributes, it.size)})`);
+          .map((idx, pos) => ({ it: items[idx], left: data.available?.[pos] ?? 0 }))
+          .filter(({ it }) => Boolean(it))
+          .map(({ it, left }) =>
+            `${it.name} (${variantSummary(it.attributes, it.size)})` +
+            (left > 0 ? `: pediste ${it.quantity}, quedan ${left}` : ": agotado")
+          );
         setUnavailable(names);
       })
       .catch(() => {});
@@ -248,6 +281,15 @@ export function CheckoutClient() {
       if (checkoutAttempt.current?.payload !== attemptPayload) {
         checkoutAttempt.current = { payload: attemptPayload, key: crypto.randomUUID() };
       }
+      if (!checkoutAttempt.current.saved) {
+        // Si la respuesta se pierde (servidor lento en un lanzamiento) y el
+        // cliente recarga y vuelve a confirmar el mismo carrito, se reutiliza la
+        // clave: el backend devuelve el pedido ya creado en vez de duplicarlo.
+        const saved = readSavedAttempt();
+        if (saved?.payload === attemptPayload) checkoutAttempt.current.key = saved.key;
+        saveAttempt(checkoutAttempt.current);
+        checkoutAttempt.current.saved = true;
+      }
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": checkoutAttempt.current.key },
@@ -256,6 +298,11 @@ export function CheckoutClient() {
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
+        if (res.status === 409) {
+          // Intento ya usado o rechazado: el siguiente debe ser uno nuevo.
+          clearSavedAttempt();
+          checkoutAttempt.current = null;
+        }
         if (errData.stockError) {
           setStockError(true);
           setError(errData.error || "Uno o más productos se agotaron justo antes de confirmar tu pedido.");
@@ -266,6 +313,7 @@ export function CheckoutClient() {
       }
 
       const order = await res.json();
+      clearSavedAttempt();
       clearCart();
 
       if (order.payment_method === "wompi") {
@@ -325,10 +373,10 @@ export function CheckoutClient() {
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-amber-800">
                   {unavailable.length === 1
-                    ? "Un producto de tu carrito se agotó"
-                    : "Algunos productos de tu carrito se agotaron"}
+                    ? "Un producto de tu carrito ya no tiene la cantidad que pediste"
+                    : "Algunos productos de tu carrito ya no tienen la cantidad que pediste"}
                 </p>
-                <p className="text-sm text-amber-700">{unavailable.join(", ")}.</p>
+                <p className="text-sm text-amber-700">{unavailable.join("; ")}.</p>
                 <Link
                   href="/carrito"
                   className="inline-block text-xs font-semibold text-amber-800 underline underline-offset-2 hover:text-amber-900 transition-colors"

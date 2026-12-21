@@ -19,18 +19,28 @@ export function revalidateListings(): string[] {
 }
 
 /**
- * Fichas concretas: el siguiente visitante ve el stock nuevo (o la
- * redirección si se agotó). Es barato porque solo toca las prendas afectadas.
+ * Fichas concretas. Solo tocan las prendas afectadas.
+ *
+ * - `"now"` (cambio del producto en el admin: precio, fotos, publicación): el
+ *   siguiente visitante ya ve la ficha nueva.
+ * - `"background"` (pedidos): se marca vieja y se regenera en segundo plano. El
+ *   stock que ve el cliente no depende de esto (la ficha lo consulta al día en
+ *   `/api/stock/[productId]`), y así un pedido mayorista de muchas prendas en
+ *   pleno lanzamiento no deja a los siguientes visitantes esperando a WordPress.
  */
-export function revalidateProducts({ slugs = [], ids = [] }: { slugs?: string[]; ids?: number[] }): string[] {
+export function revalidateProducts(
+  { slugs = [], ids = [] }: { slugs?: string[]; ids?: number[] },
+  mode: "now" | "background" = "now",
+): string[] {
+  const profile = mode === "now" ? { expire: 0 } : "max";
   const done: string[] = [];
   for (const slug of new Set(slugs.filter(Boolean))) {
-    revalidateTag(productSlugTag(slug), { expire: 0 });
-    revalidatePath(`/producto/${slug}`);
+    revalidateTag(productSlugTag(slug), profile);
+    if (mode === "now") revalidatePath(`/producto/${slug}`);
     done.push(`/producto/${slug}`);
   }
   for (const id of new Set(ids.filter((id) => Number.isInteger(id) && id > 0))) {
-    revalidateTag(productIdTag(id), { expire: 0 });
+    revalidateTag(productIdTag(id), profile);
     done.push(`id:${id}`);
   }
   return done;
@@ -41,9 +51,9 @@ type OrderLineItem = { product_id?: unknown; variation_id?: unknown };
 /**
  * Pedido creado o actualizado: su stock pudo cambiar. Los line_items traen
  * `product_id` (el padre, también en variaciones) pero no el slug; se piden
- * frescos en una sola llamada. Si esa llamada falla, las fichas quedan con la
- * hora de vida como red de seguridad y la compra sigue protegida por el
- * pre-chequeo fresco de `/api/orders`.
+ * frescos en una sola llamada. Si esa llamada falla, las fichas quedan con las
+ * 24 h de vida como red de seguridad; el stock mostrado igual está al día
+ * (`/api/stock/[productId]`) y la compra sigue protegida por el backend.
  */
 export async function revalidateOrderStock(lineItems: unknown): Promise<string[]> {
   const items = Array.isArray(lineItems) ? (lineItems as OrderLineItem[]) : [];
@@ -60,5 +70,5 @@ export async function revalidateOrderStock(lineItems: unknown): Promise<string[]
   } catch {
     console.error("[Revalidate] No se pudieron resolver los slugs del pedido; se invalidan solo por id");
   }
-  return [...done, ...revalidateProducts({ slugs, ids })];
+  return [...done, ...revalidateProducts({ slugs, ids }, "background")];
 }
