@@ -23,10 +23,18 @@ export const CATEGORY_CACHE = {
 /**
  * Datos de FICHA: vida larga y etiquetas propias de cada prenda. El stock se
  * mantiene al día porque los webhooks invalidan solo las prendas afectadas;
- * la hora es solo una red de seguridad. La compra siempre se valida con
- * lecturas frescas (`src/lib/stock.ts`), nunca con esta caché.
+ * la vida es solo una red de seguridad (por si un webhook no llega). La
+ * compra siempre se valida con lecturas frescas (`src/lib/stock.ts`), nunca
+ * con esta caché.
+ *
+ * Por qué tanto tiempo: los rastreos completos del catálogo llegan cada 8 h a
+ * 4 días (9–21 dic). Con menos vida, cada rastreo encuentra todo caducado y
+ * vuelve a pedir unas 4 consultas por ficha a WordPress.
  */
-export const PRODUCT_PAGE_REVALIDATE = 3600;
+export const PRODUCT_PAGE_REVALIDATE = 86400;
+
+/** Reseñas y relacionados: no afectan la compra; pueden durar más. */
+export const PRODUCT_EXTRAS_REVALIDATE = 604800;
 
 /**
  * Forma única del slug para etiquetas. WordPress guarda los slugs con
@@ -51,6 +59,6 @@ export function productIdTag(id: number): string {
   return `product-id:${id}`;
 }
 
-export function productPageCache(tags: string[]) {
-  return { next: { revalidate: PRODUCT_PAGE_REVALIDATE, tags } };
+export function productPageCache(tags: string[], revalidate = PRODUCT_PAGE_REVALIDATE) {
+  return { next: { revalidate, tags } };
 }

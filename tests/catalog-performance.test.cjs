@@ -54,8 +54,8 @@ test('public catalog reads have bounded revalidation and invalidation tags', asy
     [30, ['catalog-products']],
     [60, ['catalog-categories']],
     [60, ['catalog-categories']],
-    [3600, ['product-slug:niña-qa']],
-    [3600, ['product-id:7']],
+    [86400, ['product-slug:niña-qa']],
+    [86400, ['product-id:7']],
   ];
   assert.equal(calls.length, expected.length);
   for (const [index, { url, options }] of calls.entries()) {
@@ -73,9 +73,9 @@ test('product page data never carries a listing tag that webhooks invalidate', a
   await woo.getProductBySlug('qa');
   await woo.getProductVariations(1);
   await woo.getUnavailableProductRedirect('qa');
-  await woo.getProducts({ include: '1,2', per_page: 4 }, { revalidate: 3600, tags: [] });
+  await woo.getProducts({ include: '1,2', per_page: 4 }, { revalidate: 604800, tags: [] });
   for (const { options } of calls) {
-    assert.equal(options.next.revalidate, 3600);
+    assert.ok(options.next.revalidate >= 86400);
     for (const tag of options.next.tags) {
       assert.ok(!['catalog-products', 'catalog-categories'].includes(tag), tag);
     }

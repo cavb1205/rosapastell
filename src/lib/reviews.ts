@@ -1,6 +1,6 @@
 import type { WooReview } from "@/types/review";
 import { getWooAuthHeader } from "@/lib/woocommerce";
-import { productIdTag, productPageCache } from "@/lib/catalog-cache";
+import { PRODUCT_EXTRAS_REVALIDATE, productIdTag, productPageCache } from "@/lib/catalog-cache";
 
 const WP_URL = process.env.WOOCOMMERCE_URL!;
 
@@ -8,7 +8,7 @@ export async function getProductReviews(productId: number): Promise<WooReview[]>
   try {
     const res = await fetch(
       `${WP_URL}/wp-json/wc/v3/products/reviews?status=approved&product=${productId}&per_page=20`,
-      { ...productPageCache([productIdTag(productId)]), headers: { Authorization: getWooAuthHeader() } }
+      { ...productPageCache([productIdTag(productId)], PRODUCT_EXTRAS_REVALIDATE), headers: { Authorization: getWooAuthHeader() } }
     );
     if (!res.ok) return [];
     return await res.json();

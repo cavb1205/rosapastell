@@ -18,7 +18,7 @@ import { formatPrice } from "@/lib/formatters";
 import { productMetaDescription } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import { getProductReviews } from "@/lib/reviews";
-import { PRODUCT_PAGE_REVALIDATE } from "@/lib/catalog-cache";
+import { PRODUCT_EXTRAS_REVALIDATE } from "@/lib/catalog-cache";
 import type { WooProduct } from "@/types/product";
 
 // La ruta se genera en cada visita (sin generateStaticParams). A WordPress lo
@@ -27,7 +27,7 @@ import type { WooProduct } from "@/types/product";
 // precio, edición). Así un rastreador que recorre todo el catálogo no dispara
 // cientos de consultas. Debe ser un literal (Next lo lee de forma estática):
 // igual a PRODUCT_PAGE_REVALIDATE en src/lib/catalog-cache.ts.
-export const revalidate = 3600;
+export const revalidate = 86400;
 export const dynamicParams = true;
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -164,9 +164,9 @@ async function ProductReviewsSection({ product }: { product: WooProduct }) {
 }
 
 // Sin etiqueta de listados: los webhooks la invalidan con cada pedido y eso
-// marcaría como viejas todas las fichas. Una recomendación con hasta una hora
-// de retraso no vende nada agotado (la ficha y el checkout verifican).
-const RELATED_CACHE = { revalidate: PRODUCT_PAGE_REVALIDATE, tags: [] };
+// marcaría como viejas todas las fichas. Una recomendación con días de
+// retraso no vende nada agotado (la ficha redirige y el checkout verifica).
+const RELATED_CACHE = { revalidate: PRODUCT_EXTRAS_REVALIDATE, tags: [] };
 
 async function RelatedProducts({ product }: { product: WooProduct }) {
   const category = product.categories[0];
