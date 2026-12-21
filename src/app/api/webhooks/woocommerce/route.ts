@@ -10,7 +10,7 @@ import {
   emailItemsFromWooLineItems,
 } from "@/lib/email-templates";
 import { OVERSOLD_AUTOCANCEL_META } from "@/lib/woocommerce";
-import { revalidateCatalogData } from "@/lib/catalog-revalidation";
+import { revalidateOrderStock } from "@/lib/catalog-revalidation";
 
 const WEBHOOK_SECRET = process.env.WOOCOMMERCE_WEBHOOK_SECRET!;
 
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
   // Estos son los webhooks de pedidos activos en WooCommerce. Invalidar antes
   // de la deduplicación de emails: un mismo estado puede cambiar existencias.
   if (topic === "order.created" || topic === "order.updated") {
-    revalidateCatalogData();
+    await revalidateOrderStock(order.line_items);
   }
 
   const email = order.billing?.email;

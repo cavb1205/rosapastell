@@ -18,11 +18,15 @@ import { formatPrice } from "@/lib/formatters";
 import { productMetaDescription } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import { getProductReviews } from "@/lib/reviews";
+import { PRODUCT_PAGE_REVALIDATE } from "@/lib/catalog-cache";
 import type { WooProduct } from "@/types/product";
 
-// Cacheamos los datos públicos, no la generación completa de cada prenda:
-// así la primera visita también puede mostrar la prenda antes de las reseñas.
-export const revalidate = 300;
+// Las fichas viven una hora: los webhooks invalidan solo las prendas que
+// cambian (stock, precio, edición), así un rastreador que recorre todo el
+// catálogo no obliga a regenerar cientos de páginas contra WordPress.
+// Debe ser un literal (Next lo lee de forma estática): igual a
+// PRODUCT_PAGE_REVALIDATE en src/lib/catalog-cache.ts.
+export const revalidate = 3600;
 export const dynamicParams = true;
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -158,14 +162,19 @@ async function ProductReviewsSection({ product }: { product: WooProduct }) {
   );
 }
 
+// Sin etiqueta de listados: los webhooks la invalidan con cada pedido y eso
+// marcaría como viejas todas las fichas. Una recomendación con hasta una hora
+// de retraso no vende nada agotado (la ficha y el checkout verifican).
+const RELATED_CACHE = { revalidate: PRODUCT_PAGE_REVALIDATE, tags: [] };
+
 async function RelatedProducts({ product }: { product: WooProduct }) {
   const category = product.categories[0];
   let relatedProducts: WooProduct[];
   try {
     const result = product.related_ids.length > 0
-      ? await getProducts({ include: product.related_ids.slice(0, 4).join(","), per_page: 4 })
+      ? await getProducts({ include: product.related_ids.slice(0, 4).join(","), per_page: 4 }, RELATED_CACHE)
       : category
-        ? await getProducts({ category: String(category.id), per_page: 5, exclude: String(product.id) })
+        ? await getProducts({ category: String(category.id), per_page: 5, exclude: String(product.id) }, RELATED_CACHE)
         : { data: [] };
     relatedProducts = result.data.slice(0, 4);
   } catch {

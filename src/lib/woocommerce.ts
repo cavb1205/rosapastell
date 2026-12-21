@@ -6,7 +6,13 @@ import type {
 } from "@/types/product";
 import type { CreateOrderPayload, WooOrder } from "@/types/order";
 import { WHOLESALE_ROLES } from "@/types/auth";
-import { PRODUCT_CACHE, CATEGORY_CACHE } from "./catalog-cache";
+import {
+  PRODUCT_CACHE,
+  CATEGORY_CACHE,
+  productIdTag,
+  productPageCache,
+  productSlugTag,
+} from "./catalog-cache";
 
 // Tipo interno para la respuesta cruda de la API (incluye meta_data)
 type WooMetaItem = { key: string; value: unknown };
@@ -154,9 +160,14 @@ const PRODUCT_FIELDS = "id,name,slug,type,status,description,short_description,s
 const VARIATION_FIELDS = "id,sku,price,regular_price,sale_price,on_sale,stock_status,stock_quantity,attributes,image,meta_data";
 const CATEGORY_FIELDS = "id,name,slug,parent,description,image,count";
 
+/**
+ * Listados de productos. Por defecto usan la etiqueta de listados; quien lea
+ * desde una ficha (relacionados) debe pasar `tags: []` para que los webhooks
+ * no marquen todas las fichas como viejas.
+ */
 export async function getProducts(
   params: Record<string, string | number> = {},
-  options?: { revalidate: number }
+  options?: { revalidate?: number; tags?: string[] }
 ): Promise<WooPaginatedResponse<WooProduct>> {
   const { data, headers } = await wooFetch<WithMeta<WooProduct>[]>("products", {
     per_page: 16,
@@ -164,7 +175,12 @@ export async function getProducts(
     stock_status: "instock",
     _fields: PRODUCT_FIELDS,
     ...params,
-  }, options ? { next: { ...PRODUCT_CACHE.next, revalidate: options.revalidate } } : PRODUCT_CACHE);
+  }, options ? {
+    next: {
+      revalidate: options.revalidate ?? PRODUCT_CACHE.next.revalidate,
+      tags: options.tags ?? PRODUCT_CACHE.next.tags,
+    },
+  } : PRODUCT_CACHE);
 
   return {
     data: data.map(({ meta_data, ...p }) => ({
@@ -184,7 +200,7 @@ export async function getProductBySlug(
     status: "publish",
     stock_status: "instock",
     _fields: PRODUCT_FIELDS,
-  }, PRODUCT_CACHE);
+  }, productPageCache([productSlugTag(slug)]));
   if (!data[0]) return null;
   const { meta_data, ...p } = data[0];
   return { ...p, ...parseWholesalePrice(meta_data) };
@@ -200,10 +216,10 @@ export async function getUnavailableProductRedirect(slug: string): Promise<strin
     slug,
     status: "publish",
     _fields: "categories",
-  }, PRODUCT_CACHE);
+  }, productPageCache([productSlugTag(slug)]));
   if (!data[0]) return null;
   for (const { slug: categorySlug } of data[0].categories ?? []) {
-    const category = await getCategoryBySlug(categorySlug);
+    const category = await getCategoryBySlug(categorySlug, productPageCache([productSlugTag(slug)]));
     if (category && category.count > 0) return `/categorias/${category.slug}`;
   }
   return "/colecciones";
@@ -215,12 +231,32 @@ export async function getProductVariations(
   const { data } = await wooFetch<WithMeta<WooVariation>[]>(
     `products/${productId}/variations`,
     { per_page: 100, _fields: VARIATION_FIELDS },
-    PRODUCT_CACHE
+    productPageCache([productIdTag(productId)])
   );
   return data.map(({ meta_data, ...v }) => ({
     ...v,
     ...parseWholesalePrice(meta_data),
   }));
+}
+
+/**
+ * Slugs de productos por id, siempre frescos: los webhooks de pedido traen
+ * `product_id` pero no el slug, y lo necesitan para invalidar solo esas fichas.
+ */
+export async function getProductSlugsByIds(ids: number[]): Promise<Map<number, string>> {
+  const unique = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))].slice(0, 100);
+  const slugs = new Map<number, string>();
+  if (unique.length === 0) return slugs;
+  const { data } = await wooFetch<{ id: number; slug: string }[]>("products", {
+    include: unique.join(","),
+    per_page: 100,
+    status: "any",
+    _fields: "id,slug",
+  }, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+  for (const { id, slug } of data) {
+    if (typeof id === "number" && typeof slug === "string" && slug) slugs.set(id, slug);
+  }
+  return slugs;
 }
 
 export async function getAllProductSlugs(): Promise<string[]> {
@@ -266,12 +302,13 @@ export async function getCategories(
 }
 
 export async function getCategoryBySlug(
-  slug: string
+  slug: string,
+  cache: RequestInit = CATEGORY_CACHE
 ): Promise<WooCategory | null> {
   const { data } = await wooFetch<WooCategory[]>("products/categories", {
     slug,
     _fields: CATEGORY_FIELDS,
-  }, CATEGORY_CACHE);
+  }, cache);
   return data[0] || null;
 }
 

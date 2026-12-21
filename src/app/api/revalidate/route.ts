@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidateTag } from "next/cache";
 import crypto from "crypto";
-import { revalidateCatalogData } from "@/lib/catalog-revalidation";
+import {
+  revalidateListings,
+  revalidateOrderStock,
+  revalidateProducts,
+} from "@/lib/catalog-revalidation";
 
 const WEBHOOK_SECRET = process.env.WOOCOMMERCE_WEBHOOK_SECRET;
 
@@ -47,16 +51,6 @@ function verifyRequest(request: NextRequest, rawBody: string): boolean {
   }
 
   return false;
-}
-
-/** Invalida las páginas que muestran stock: categorías, colecciones, homepage e índice de búsqueda. */
-function revalidateCatalog(): string[] {
-  revalidateCatalogData();
-  revalidatePath("/categorias/[slug]", "page");
-  revalidatePath("/colecciones");
-  revalidatePath("/");
-  revalidatePath("/api/search/index");
-  return ["/categorias/[slug]", "/colecciones", "/", "/api/search/index"];
 }
 
 /**
@@ -121,13 +115,12 @@ export async function POST(request: NextRequest) {
   // Cubre product.updated tanto del producto padre como de variaciones.
   if (topic.startsWith("product.")) {
     const slug = extractProductSlug(body);
+    // En una variación, `id` es la variación y `parent_id` el producto: las
+    // variaciones de la ficha se guardan bajo el id del padre.
+    const ids = [Number(body.id), Number(body.parent_id)];
 
-    if (slug) {
-      revalidatePath(`/producto/${slug}`);
-      revalidated.push(`/producto/${slug}`);
-    }
-
-    revalidated.push(...revalidateCatalog());
+    revalidated.push(...revalidateProducts({ slugs: slug ? [slug] : [], ids }));
+    revalidated.push(...revalidateListings());
 
     console.log(`[WC Webhook] ${topic} slug=${slug ?? "—"} → ${revalidated.join(", ")}`);
     return NextResponse.json({ revalidated: true, topic, paths: revalidated });
@@ -135,22 +128,8 @@ export async function POST(request: NextRequest) {
 
   // ── Eventos de ORDEN (compra o cancelación cambia el stock) ──
   if (topic === "order.created" || topic === "order.updated") {
-    // Las páginas de catálogo usan stock_status=instock — deben actualizarse
-    // cuando un producto se agota por compra o se repone por cancelación.
-    revalidated.push(...revalidateCatalog());
-
-    // Intentar revalidar páginas de producto específicas a partir de los
-    // line_items (el payload de orden incluye product_id pero no el slug,
-    // así que solo podemos revalidar si hay un campo slug disponible).
-    const lineItems = body.line_items as Array<{ product_id?: number; slug?: string }> | undefined;
-    if (Array.isArray(lineItems)) {
-      for (const item of lineItems) {
-        if (item.slug) {
-          revalidatePath(`/producto/${item.slug}`);
-          revalidated.push(`/producto/${item.slug}`);
-        }
-      }
-    }
+    // Listados (stock_status=instock) y solo las fichas de las prendas del pedido.
+    revalidated.push(...(await revalidateOrderStock(body.line_items)));
 
     console.log(`[WC Webhook] ${topic} orden #${body.number ?? "?"} → ${revalidated.join(", ")}`);
     return NextResponse.json({ revalidated: true, topic, paths: revalidated });

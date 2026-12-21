@@ -17,7 +17,7 @@ function load(file, bindings = {}) {
     },
   }).outputText;
   vm.runInNewContext(source, {
-    exports, Buffer, URLSearchParams, URL, console,
+    exports, Buffer, URLSearchParams, URL, console, AbortSignal,
     process: { env: {
       WOOCOMMERCE_URL: 'https://example.invalid',
       WOOCOMMERCE_CONSUMER_KEY: 'synthetic-key',
@@ -46,19 +46,55 @@ function wooHarness() {
 test('public catalog reads have bounded revalidation and invalidation tags', async () => {
   const { woo, calls } = wooHarness();
   await woo.getProducts({ orderby: 'date', order: 'desc' });
-  await woo.getProductBySlug('qa');
-  await woo.getProductVariations(1);
   await woo.getCategories();
   await woo.getCategoryBySlug('qa');
-  assert.equal(calls.length, 5);
+  await woo.getProductBySlug('Ni%C3%B1a-QA');
+  await woo.getProductVariations(7);
+  const expected = [
+    [30, ['catalog-products']],
+    [60, ['catalog-categories']],
+    [60, ['catalog-categories']],
+    [3600, ['product-slug:niña-qa']],
+    [3600, ['product-id:7']],
+  ];
+  assert.equal(calls.length, expected.length);
   for (const [index, { url, options }] of calls.entries()) {
-    assert.equal(options.next.revalidate, index < 3 ? 30 : 60);
-    assert.equal(options.next.tags[0], index < 3 ? 'catalog-products' : 'catalog-categories');
+    assert.equal(options.next.revalidate, expected[index][0]);
+    assert.deepEqual(Array.from(options.next.tags), expected[index][1]);
     assert.equal(options.cache, undefined);
     assert.ok(options.headers.Authorization.startsWith('Basic '));
     assert.ok(!url.includes('synthetic-secret'));
   }
   assert.match(calls[0].url, /orderby=date&order=desc/);
+});
+
+test('product page data never carries a listing tag that webhooks invalidate', async () => {
+  const { woo, calls } = wooHarness();
+  await woo.getProductBySlug('qa');
+  await woo.getProductVariations(1);
+  await woo.getUnavailableProductRedirect('qa');
+  await woo.getProducts({ include: '1,2', per_page: 4 }, { revalidate: 3600, tags: [] });
+  for (const { options } of calls) {
+    assert.equal(options.next.revalidate, 3600);
+    for (const tag of options.next.tags) {
+      assert.ok(!['catalog-products', 'catalog-categories'].includes(tag), tag);
+    }
+  }
+});
+
+test('order webhooks resolve product slugs with a fresh, bounded read', async () => {
+  const { woo, calls } = wooHarness();
+  const slugs = await woo.getProductSlugsByIds([5, 5, 0, -1, 9]);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].options.cache, 'no-store');
+  assert.equal(calls[0].options.next, undefined);
+  assert.ok(calls[0].options.signal);
+  const params = new URL(calls[0].url).searchParams;
+  assert.equal(params.get('include'), '5,9');
+  assert.equal(params.get('_fields'), 'id,slug');
+  assert.equal(slugs.size, 0); // la respuesta sintética no trae slug
+  assert.equal((await woo.getProductSlugsByIds([])).size, 0);
+  assert.equal(calls.length, 1);
 });
 
 test('order reads and mutations never inherit the catalog cache', async () => {
@@ -108,16 +144,58 @@ test('checkout always obtains a fresh store pause status', async () => {
   assert.equal(calls[0].options.next, undefined);
 });
 
-test('webhook invalidation expires both public catalog caches immediately', () => {
+function revalidationHarness(slugLookup) {
   const calls = [];
   const cache = load('src/lib/catalog-cache.ts');
-  const { revalidateCatalogData } = load('src/lib/catalog-revalidation.ts', {
-    require: id => id === 'next/cache' ? { revalidateTag: (...args) => calls.push(args) } : cache,
+  const mod = load('src/lib/catalog-revalidation.ts', {
+    require: id => {
+      if (id === 'next/cache') return {
+        revalidateTag: (...args) => calls.push(['tag', ...args]),
+        revalidatePath: (...args) => calls.push(['path', ...args]),
+      };
+      if (id.endsWith('woocommerce')) return { getProductSlugsByIds: slugLookup };
+      return cache;
+    },
   });
-  revalidateCatalogData();
+  return { mod, calls };
+}
+
+test('listing invalidation is stale-while-revalidate, never a blocking purge', () => {
+  const { mod, calls } = revalidationHarness();
+  mod.revalidateListings();
   assert.equal(JSON.stringify(calls), JSON.stringify([
-    ['catalog-products', { expire: 0 }], ['catalog-categories', { expire: 0 }],
+    ['tag', 'catalog-products', 'max'], ['tag', 'catalog-categories', 'max'],
   ]));
+});
+
+test('order invalidation expires only the products in the order', async () => {
+  const asked = [];
+  const { mod, calls } = revalidationHarness(async ids => {
+    asked.push(ids);
+    return new Map([[11, 'pijama-qa'], [12, 'ni%c3%b1a-qa']]);
+  });
+  await mod.revalidateOrderStock([{ product_id: 11, variation_id: 21 }, { product_id: 12 }, { product_id: 11 }]);
+  assert.deepEqual(asked, [[11, 12, 11]]);
+  const expiring = calls.filter(([kind, , profile]) => kind === 'tag' && profile?.expire === 0).map(c => c[1]);
+  assert.deepEqual(expiring, ['product-slug:pijama-qa', 'product-slug:niña-qa', 'product-id:11', 'product-id:12']);
+  assert.deepEqual(calls.filter(c => c[0] === 'path').map(c => c[1]), ['/producto/pijama-qa', '/producto/ni%c3%b1a-qa']);
+  assert.ok(calls.some(c => c[1] === 'catalog-products' && c[2] === 'max'));
+  assert.ok(!calls.some(c => c[1] === 'catalog-products' && c[2]?.expire === 0));
+});
+
+test('order invalidation survives a failed slug lookup and skips empty orders', async () => {
+  const failing = revalidationHarness(async () => { throw new Error('WordPress caído'); });
+  const errors = console.error;
+  console.error = () => {};
+  try {
+    await failing.mod.revalidateOrderStock([{ product_id: 11 }]);
+  } finally {
+    console.error = errors;
+  }
+  assert.ok(failing.calls.some(c => c[1] === 'product-id:11'));
+  const empty = revalidationHarness(async () => assert.fail('No debe consultar WordPress sin productos'));
+  await empty.mod.revalidateOrderStock(undefined);
+  assert.equal(empty.calls.length, 2);
 });
 
 test('active order webhook invalidates stock even without email or on repeated status', async () => {
@@ -128,7 +206,7 @@ test('active order webhook invalidates stock even without email or on repeated s
     require: id => {
       if (id === 'next/server') return { NextResponse: Response };
       if (id === 'crypto') return crypto;
-      if (id.endsWith('catalog-revalidation')) return { revalidateCatalogData: () => invalidations++ };
+      if (id.endsWith('catalog-revalidation')) return { revalidateOrderStock: async () => invalidations++ };
       if (id.endsWith('/email')) return { sendEmail: async () => emails++ };
       if (id.endsWith('formatters')) return { formatPrice: String };
       return {};
