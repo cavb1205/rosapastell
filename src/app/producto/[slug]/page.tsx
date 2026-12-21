@@ -21,11 +21,12 @@ import { getProductReviews } from "@/lib/reviews";
 import { PRODUCT_PAGE_REVALIDATE } from "@/lib/catalog-cache";
 import type { WooProduct } from "@/types/product";
 
-// Las fichas viven una hora: los webhooks invalidan solo las prendas que
-// cambian (stock, precio, edición), así un rastreador que recorre todo el
-// catálogo no obliga a regenerar cientos de páginas contra WordPress.
-// Debe ser un literal (Next lo lee de forma estática): igual a
-// PRODUCT_PAGE_REVALIDATE en src/lib/catalog-cache.ts.
+// La ruta se genera en cada visita (sin generateStaticParams). A WordPress lo
+// protege la caché de datos de cada lectura: una hora y etiquetas propias de la
+// prenda, que los webhooks invalidan solo cuando esa prenda cambia (stock,
+// precio, edición). Así un rastreador que recorre todo el catálogo no dispara
+// cientos de consultas. Debe ser un literal (Next lo lee de forma estática):
+// igual a PRODUCT_PAGE_REVALIDATE en src/lib/catalog-cache.ts.
 export const revalidate = 3600;
 export const dynamicParams = true;
 interface PageProps {
