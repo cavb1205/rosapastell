@@ -42,6 +42,8 @@ test('a recent read is reused for a few seconds, then refreshed', async () => {
 test('drafts and missing products are not exposed', async () => {
   const { getLiveStock, LiveStockNotFound } = load(async () => json({ ...variable, status: 'draft' }));
   await assert.rejects(getLiveStock(7), LiveStockNotFound);
+  const variation = load(async () => json({ ...variable, type: 'variation' }));
+  await assert.rejects(variation.getLiveStock(71), variation.LiveStockNotFound);
   const missing = load(async () => json({ code: 'woocommerce_rest_product_invalid_id' }, 404));
   await assert.rejects(missing.getLiveStock(8), missing.LiveStockNotFound);
 });

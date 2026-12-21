@@ -54,8 +54,8 @@ async function read(path: string): Promise<unknown> {
 
 async function load(productId: number): Promise<LiveStock> {
   const product = (await read(`products/${productId}?_fields=${FIELDS}`)) as Record<string, unknown>;
-  // Borradores y privados no se exponen, igual que la ficha.
-  if (!product || product.status !== "publish") throw new LiveStockNotFound();
+  // Borradores, privados y variaciones sueltas no se exponen: solo fichas.
+  if (!product || product.status !== "publish" || product.type === "variation") throw new LiveStockNotFound();
   const base = entry(product);
   if (product.type !== "variable") return { ...base, variations: [] };
 
