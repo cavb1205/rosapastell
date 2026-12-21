@@ -46,26 +46,43 @@ separados:
   completos del catálogo. Las tallas, el aviso de «últimas unidades» y el tope
   del botón se superponen con `GET /api/stock/[productId]`. La ficha lo consulta
   al abrirse, al volver a la pestaña y cada 30 s mientras está visible.
-- **Retraso máximo del stock mostrado:** unos 15 s del CDN, más unos 10 s de
-  memoria por instancia, más hasta 30 s de intervalo en la pestaña abierta.
-  No depende de los webhooks.
+- **Retraso del stock mostrado:** hasta unos 25 s al abrir la ficha (20 s de
+  CDN más 5 s de memoria por instancia). Con la pestaña abierta, hasta unos
+  55 s, porque se suman los 30 s del intervalo. No depende de los webhooks.
 - **Carga en un lanzamiento:**
   - el CDN responde la gran mayoría de las consultas, sin
     stale-while-revalidate;
   - cada instancia comparte la lectura en curso por prenda;
-  - para WordPress, una prenda cuesta unas pocas lecturas cada 15 s, no una
-    por visitante.
+  - hay **una sola** lectura fresca a WordPress por prenda: las variaciones,
+    o el producto si es simple. El tipo y la publicación van en la caché de
+    datos con la etiqueta de la prenda;
+  - en total, más o menos una lectura por prenda cada 20 s por región del CDN.
+  - `/api/` está bloqueado en `robots.txt`.
+- **Reservas:** hoy no se restan, porque la transferencia descuenta al crear
+  el pedido. **Al reactivar Wompi**, el endpoint deberá restar las reservas de
+  los pedidos `pending`.
 - **Si la consulta falla:** se conserva el último dato. Nunca se marca
   «agotado» por un error.
 - **Pedidos y caché de la ficha:** los webhooks de pedido refrescan la ficha
   **en segundo plano**. Un pedido mayorista de muchas prendas ya no deja a los
   siguientes visitantes esperando a WordPress. Los cambios hechos en el admin
   (precio, fotos, publicación) sí se ven de inmediato.
-- **Aviso del checkout:** dice cuántas unidades quedan («pediste 40, quedan
-  30»), no solo «agotado».
+- **Aviso del checkout:**
+  - dice cuántas unidades quedan («pediste 40, quedan 30»), no solo
+    «agotado»;
+  - también se muestra cuando el pedido se rechaza al confirmar;
+  - ajusta el tope de esa línea en el carrito.
+- **Tope por línea:** «Agregar al carrito» no deja pasar de 99 unidades, el
+  mismo límite que acepta el checkout.
 - **Recargas en el checkout:** la clave anti-duplicado se guarda en la pestaña
-  durante 30 min. Si la respuesta se pierde y el cliente recarga y confirma el
-  mismo carrito, recibe el pedido ya creado en vez de uno nuevo.
+  durante 30 min, como un resumen SHA-256 y sin datos personales.
+  - Si la respuesta se pierde y el cliente recarga y confirma **exactamente**
+    el mismo pedido, recibe el que ya se creó. Si cambia algo, por ejemplo el
+    cupón, que no sobrevive a la recarga, es un intento nuevo.
+  - Ante un 409 («intento ya utilizado») la clave **no** se borra sola: el
+    cliente ve «Ver mis pedidos» y debe pulsar «Ya revisé: hacer un pedido
+    nuevo».
+  - Solo se olvida tras un éxito o un rechazo por stock.
 
 SSL ya se renovó realmente en el nuevo VPS, conservando cuenta/clave, con
 renovación automática habilitada; vence el 21 de enero de 2027. Los respaldos

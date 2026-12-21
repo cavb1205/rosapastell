@@ -72,6 +72,22 @@ export const useCartStore = create<CartState>()(
         }));
       },
 
+      // Tope real informado por el servidor (no cambia la cantidad elegida:
+      // el cliente ve el aviso y decide).
+      setStockLimit: (productId: number, variationId: number | undefined, available: number) => {
+        const limit = Math.max(0, available);
+        const changes = get().items.some(
+          (i) => i.productId === productId && i.variationId === variationId && i.stockQuantity !== limit
+        );
+        // Sin cambio no se toca el estado: el checkout vuelve a consultar al cambiar el carrito.
+        if (!changes) return;
+        set((state) => ({
+          items: state.items.map((i) =>
+            i.productId === productId && i.variationId === variationId ? { ...i, stockQuantity: limit } : i
+          ),
+        }));
+      },
+
       clearCart: () => set({ items: [] }),
 
       getTotal: () => {

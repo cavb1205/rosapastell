@@ -14,7 +14,8 @@ export interface LiveStock extends LiveStockEntry {
 /** Superpone el stock al día sobre los datos (en caché) de la ficha. */
 export function withLiveProduct(product: WooProduct, live: LiveStock | null): WooProduct {
   if (!live || live.id !== product.id) return product;
-  return { ...product, stock_status: live.stock_status, stock_quantity: live.stock_quantity };
+  // En variables el padre no trae cantidad propia: se conserva la de la página.
+  return { ...product, stock_status: live.stock_status, stock_quantity: live.stock_quantity ?? product.stock_quantity };
 }
 
 /**

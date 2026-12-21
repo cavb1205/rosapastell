@@ -4,7 +4,7 @@ import { getLiveStock, LiveStockNotFound, LIVE_STOCK_CDN_SECONDS } from "@/lib/l
 
 /**
  * Stock al día de una prenda para la ficha (ver `src/lib/live-stock.ts`).
- * El CDN guarda la respuesta 15 s para todos los visitantes; sin
+ * El CDN guarda la respuesta 20 s para todos los visitantes; sin
  * stale-while-revalidate, para que nunca se muestre un dato más viejo que eso.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ productId: string }> }) {

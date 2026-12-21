@@ -8,6 +8,7 @@ import { useUIStore } from "@/store/ui";
 import { useStoreStatus } from "@/components/StoreStatusProvider";
 import type { WooProduct, WooVariation, WooAttribute } from "@/types/product";
 import { buildCartAttributes, getSizeFromVariation, variantText } from "@/lib/variations";
+import { MAX_ITEM_QUANTITY } from "@/lib/checkout-limits";
 
 interface AddToCartProps {
   product: WooProduct;
@@ -51,10 +52,9 @@ export function AddToCart({
       ? selectedVariation.stock_status === "outofstock"
       : product.stock_status === "outofstock";
 
-  const totalStock =
-    selectedVariation?.stock_quantity ??
-    product.stock_quantity ??
-    99;
+  // Stock real, con el tope por línea que acepta el checkout (MAX_ITEM_QUANTITY).
+  const realStock = selectedVariation?.stock_quantity ?? product.stock_quantity ?? null;
+  const totalStock = Math.min(realStock ?? MAX_ITEM_QUANTITY, MAX_ITEM_QUANTITY);
 
   // Cantidad ya en el carrito para este producto/variación
   const currentInCart = cartItems.find(
@@ -98,7 +98,7 @@ export function AddToCart({
       quantity,
       image,
       slug: product.slug,
-      stockQuantity: totalStock < 99 ? totalStock : undefined,
+      stockQuantity: realStock !== null ? totalStock : undefined,
     });
 
     showCartToast({

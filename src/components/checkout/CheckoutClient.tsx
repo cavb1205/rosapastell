@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -18,6 +18,7 @@ import Link from "next/link";
 import type { CreateOrderPayload, WooCoupon } from "@/types/order";
 import { orderSchema } from "@/lib/validations";
 import { orderValidationMessage } from "@/lib/order-validation";
+import { attemptKeyFor, attemptOutcome, attemptStorage, forgetAttempt } from "@/lib/checkout-attempt";
 
 const schema = z.object({
   firstName: z.string().trim().min(2, "Nombre requerido").max(100, "El nombre admite máximo 100 caracteres"),
@@ -44,42 +45,13 @@ function calcDiscount(coupon: AppliedCoupon, subtotal: number): number {
 
 const WOMPI_ENABLED = isWompiCheckoutEnabled();
 
-// Intento de compra guardado por pestaña (sobrevive a una recarga). Caduca a
-// los 30 min, el mismo plazo de la reserva de inventario.
-const ATTEMPT_KEY = "rp-checkout-attempt";
-const ATTEMPT_TTL_MS = 30 * 60 * 1000;
-
-function readSavedAttempt(): { payload: string; key: string } | null {
-  try {
-    const raw = JSON.parse(sessionStorage.getItem(ATTEMPT_KEY) ?? "null");
-    if (!raw || typeof raw.payload !== "string" || typeof raw.key !== "string") return null;
-    if (typeof raw.at !== "number" || Date.now() - raw.at > ATTEMPT_TTL_MS) return null;
-    return { payload: raw.payload, key: raw.key };
-  } catch {
-    return null;
-  }
-}
-
-function saveAttempt(attempt: { payload: string; key: string }) {
-  try {
-    sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify({ payload: attempt.payload, key: attempt.key, at: Date.now() }));
-  } catch {
-    // Sin sessionStorage (modo privado estricto): queda la clave en memoria.
-  }
-}
-
-function clearSavedAttempt() {
-  try {
-    sessionStorage.removeItem(ATTEMPT_KEY);
-  } catch {}
-}
-
 export function CheckoutClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [stockError, setStockError] = useState(false);
   const [prefilled, setPrefilled] = useState(false);
-  const checkoutAttempt = useRef<{ payload: string; key: string; saved?: boolean } | null>(null);
+  // 409: el intento ya se usó; el pedido puede existir. Ver `attemptOutcome`.
+  const [attemptConflict, setAttemptConflict] = useState(false);
   // Aviso temprano: nombres de ítems del carrito que ya están agotados (G5).
   const [unavailable, setUnavailable] = useState<string[]>([]);
 
@@ -89,7 +61,7 @@ export function CheckoutClient() {
   const [couponError, setCouponError] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
 
-  const { items, getTotal, clearCart } = useCartStore();
+  const { items, getTotal, clearCart, setStockLimit } = useCartStore();
   const { user, isLoading: authLoading } = useAuthStore();
   const hydrated = useHydration();
   const router = useRouter();
@@ -144,15 +116,13 @@ export function CheckoutClient() {
       .catch(() => {});
   }, [user, prefilled, reset]);
 
-  // Aviso temprano de stock (G5): al entrar al checkout, verifica si algún ítem
-  // del carrito ya está agotado para avisar antes de llenar el formulario. Es
-  // un aviso "suave"; la validación dura sigue en POST /api/orders al confirmar.
-  useEffect(() => {
-    if (!hydrated || items.length === 0) {
+  // Aviso de stock: dice qué líneas ya no alcanzan y cuántas unidades quedan.
+  // Es un aviso "suave"; la validación dura sigue en POST /api/orders.
+  const refreshStockWarning = useCallback((signal?: AbortSignal) => {
+    if (items.length === 0) {
       setUnavailable([]);
       return;
     }
-    const controller = new AbortController();
     fetch("/api/checkout/stock", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -163,23 +133,31 @@ export function CheckoutClient() {
           quantity: i.quantity,
         })),
       }),
-      signal: controller.signal,
+      signal,
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { outOfStock?: number[]; available?: number[] } | null) => {
         if (!data?.outOfStock) return;
-        const names = data.outOfStock
+        const short = data.outOfStock
           .map((idx, pos) => ({ it: items[idx], left: data.available?.[pos] ?? 0 }))
-          .filter(({ it }) => Boolean(it))
-          .map(({ it, left }) =>
-            `${it.name} (${variantSummary(it.attributes, it.size)})` +
-            (left > 0 ? `: pediste ${it.quantity}, quedan ${left}` : ": agotado")
-          );
-        setUnavailable(names);
+          .filter(({ it }) => Boolean(it));
+        // El tope del carrito queda en lo que realmente hay.
+        for (const { it, left } of short) setStockLimit(it.productId, it.variationId, left);
+        setUnavailable(short.map(({ it, left }) =>
+          `${it.name} (${variantSummary(it.attributes, it.size)})` +
+          (left > 0 ? `: pediste ${it.quantity}, quedan ${left}` : ": agotado")
+        ));
       })
       .catch(() => {});
+  }, [items, setStockLimit]);
+
+  // Al entrar al checkout (y si cambia el carrito), avisar antes de llenar el formulario.
+  useEffect(() => {
+    if (!hydrated) return;
+    const controller = new AbortController();
+    refreshStockWarning(controller.signal);
     return () => controller.abort();
-  }, [hydrated, items]);
+  }, [hydrated, refreshStockWarning]);
 
   // Aplicar cupón
   async function handleApplyCoupon() {
@@ -224,6 +202,7 @@ export function CheckoutClient() {
     setLoading(true);
     setError("");
     setStockError(false);
+    setAttemptConflict(false);
 
     const isWompi = data.paymentMethod === "wompi";
 
@@ -277,35 +256,24 @@ export function CheckoutClient() {
         return;
       }
 
-      const attemptPayload = JSON.stringify(orderPayload);
-      if (checkoutAttempt.current?.payload !== attemptPayload) {
-        checkoutAttempt.current = { payload: attemptPayload, key: crypto.randomUUID() };
-      }
-      if (!checkoutAttempt.current.saved) {
-        // Si la respuesta se pierde (servidor lento en un lanzamiento) y el
-        // cliente recarga y vuelve a confirmar el mismo carrito, se reutiliza la
-        // clave: el backend devuelve el pedido ya creado en vez de duplicarlo.
-        const saved = readSavedAttempt();
-        if (saved?.payload === attemptPayload) checkoutAttempt.current.key = saved.key;
-        saveAttempt(checkoutAttempt.current);
-        checkoutAttempt.current.saved = true;
-      }
+      const storage = attemptStorage();
+      const attemptKey = await attemptKeyFor(JSON.stringify(orderPayload), storage);
       const res = await fetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": checkoutAttempt.current.key },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": attemptKey },
         body: JSON.stringify(validation.data),
       });
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        if (res.status === 409) {
-          // Intento ya usado o rechazado: el siguiente debe ser uno nuevo.
-          clearSavedAttempt();
-          checkoutAttempt.current = null;
-        }
+        const outcome = attemptOutcome(res.status, errData);
+        if (outcome === "forget") forgetAttempt(storage);
+        if (outcome === "conflict") setAttemptConflict(true);
         if (errData.stockError) {
           setStockError(true);
           setError(errData.error || "Uno o más productos se agotaron justo antes de confirmar tu pedido.");
+          // Decir qué línea falló y cuántas quedan («pediste 40, quedan 30»).
+          refreshStockWarning();
         } else {
           setError(typeof errData.error === "string" ? errData.error : "Ocurrió un error al procesar tu pedido. Por favor intenta de nuevo.");
         }
@@ -313,7 +281,7 @@ export function CheckoutClient() {
       }
 
       const order = await res.json();
-      clearSavedAttempt();
+      forgetAttempt(storage);
       clearCart();
 
       if (order.payment_method === "wompi") {
@@ -676,6 +644,27 @@ export function CheckoutClient() {
                       >
                         Revisar carrito →
                       </Link>
+                    )}
+                    {attemptConflict && (
+                      <div className="flex flex-wrap gap-x-4 gap-y-1">
+                        <Link
+                          href="/cuenta/pedidos"
+                          className="inline-block text-xs font-semibold text-red-600 underline underline-offset-2 hover:text-red-800 transition-colors"
+                        >
+                          Ver mis pedidos →
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            forgetAttempt(attemptStorage());
+                            setAttemptConflict(false);
+                            setError("");
+                          }}
+                          className="inline-block text-xs font-semibold text-red-600 underline underline-offset-2 hover:text-red-800 transition-colors"
+                        >
+                          Ya revisé: hacer un pedido nuevo
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>

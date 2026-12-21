@@ -24,6 +24,7 @@ export interface CartState {
   addItem: (item: CartItem) => void;
   removeItem: (productId: number, variationId?: number) => void;
   updateQuantity: (productId: number, quantity: number, variationId?: number) => void;
+  setStockLimit: (productId: number, variationId: number | undefined, available: number) => void;
   clearCart: () => void;
   getTotal: () => number;
   getItemCount: () => number;
