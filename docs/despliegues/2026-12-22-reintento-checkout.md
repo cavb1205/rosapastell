@@ -50,11 +50,15 @@ pedidos a la vez».
   - inicio, checkout, carrito y ficha responden 200;
   - un pedido inválido responde 400;
   - el JavaScript del checkout publicado contiene los textos nuevos;
-  - nginx, en los 20 min posteriores: mediana 0,56 s, p95 1,98 s, 0 errores
-    5xx, sin errores PHP.
+  - nginx, desde que el despliegue quedó listo: sin errores 5xx y tiempos
+    normales;
+  - el registro de errores de PHP del sitio no tiene entradas nuevas.
+- **Aún no comprobado en producción:** el reintento en sí. Solo se activa con
+  un 503 real y no se fuerza en producción.
 
 ## Pendiente
 
-- Confirmar el primer pedido real posterior a la actualización.
+- Confirmar el primer pedido real posterior a la actualización de
+  WooCommerce: el último pedido aceptado es anterior a esa actualización.
 - Opcional, con aprobación: en el MU-plugin, crear el pedido antes de tomar
   los bloqueos para retener las prendas cerca de la mitad del tiempo.

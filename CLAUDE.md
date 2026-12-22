@@ -45,7 +45,7 @@ Client state (cart items, wishlist, auth token) is managed by Zustand stores in 
 
 ### Inventory & payments (anti-oversell)
 
-Selling out-of-stock items is prevented by a layered defense split between code and WooCommerce config — **both are required**. WooCommerce REST does NOT validate stock on order creation, so `POST /api/orders` does a fresh pre-check (`src/lib/stock.ts`) before creating, and a post-creation guard that cancels + restocks if a concurrency race left stock negative. Wompi (`pending`) relies on WooCommerce's "Hold stock = 30 min" setting. Wompi shows only to retail customers; all wholesale pays via WhatsApp/transfer. **Full details and the required WooCommerce settings: [`docs/inventario-y-pagos.md`](docs/inventario-y-pagos.md).**
+Selling out-of-stock items is prevented by a layered defense split between code and WooCommerce config — **both are required**. WooCommerce REST does NOT validate stock on order creation, so `POST /api/orders` creates orders only through the stock-guard MU-plugin endpoint (`wordpress/rosapastell-stock-guard.php`, `wc/v3/rp-checkout/orders`), which checks and reduces stock atomically under per-product locks and replays the same order for a repeated `Idempotency-Key`. The checkout always sends that key, so the fresh pre-check (`src/lib/stock.ts`) runs only for requests without one; on a 503 (busy locks or network) the checkout retries automatically with the same key (`sendWithRetry` in `src/lib/checkout-attempt.ts`). Wompi (`pending`) relies on WooCommerce's "Hold stock = 30 min" setting. Wompi shows only to retail customers; all wholesale pays via WhatsApp/transfer. **Full details and the required WooCommerce settings: [`docs/inventario-y-pagos.md`](docs/inventario-y-pagos.md).**
 
 ### Auth
 
