@@ -2,20 +2,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { NAV_LINKS } from "@/lib/constants";
 import { MobileHeader, DesktopActions } from "./HeaderClient";
-import { ChristmasLights } from "./ChristmasLights";
+import { ChristmasDecor, ChristmasLogoHat } from "./ChristmasDecor";
 
 export function SiteHeader() {
   return (
     <header className="relative w-full bg-white border-b border-warm-100">
-      <ChristmasLights />
+      <ChristmasDecor />
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Mobile: hamburger + action icons + drawer */}
         <MobileHeader />
 
         {/* Logo */}
-        <div className="flex justify-center pt-2 md:pt-8 pb-3">
+        <div className="flex justify-center pt-2 md:pt-12 pb-3">
           <div className="w-full md:max-w-xl lg:max-w-3xl">
-            <Link href="/">
+            <Link href="/" className="relative block">
               <Image
                 src="/logo-rosapastell.png"
                 alt="Rosa Pastell — Pijamas"
@@ -25,6 +25,7 @@ export function SiteHeader() {
                 sizes="(max-width: 768px) 100vw, (max-width: 1024px) 576px, 768px"
                 priority
               />
+              <ChristmasLogoHat />
             </Link>
           </div>
         </div>

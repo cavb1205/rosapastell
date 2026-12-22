@@ -107,24 +107,37 @@ h1, h2, h3, h4, h5, h6 {
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 
-/* Guirnalda navideña (src/components/layout/ChristmasLights.tsx) */
+/* Decoración navideña (src/components/layout/ChristmasDecor.tsx) */
 @keyframes rp-xmas-fade-in {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
 @keyframes rp-xmas-twinkle {
   0%, 100% { opacity: 1; }
-  50%      { opacity: 0.45; }
+  50%      { opacity: 0.15; }
 }
-.rp-xmas-lights {
+/* Cada copo es una columna del alto del encabezado: 100% = recorrido completo */
+@keyframes rp-xmas-fall {
+  0%   { transform: translate3d(0, -10%, 0); opacity: 0; }
+  12%  { opacity: 0.8; }
+  50%  { transform: translate3d(14px, 45%, 0); }
+  85%  { opacity: 0.8; }
+  100% { transform: translate3d(-6px, 100%, 0); opacity: 0; }
+}
+.rp-xmas-decor {
   animation: rp-xmas-fade-in 0.6s ease-out both;
 }
-.rp-xmas-bulb {
-  animation: rp-xmas-twinkle 2.4s ease-in-out infinite;
+.rp-xmas-glow {
+  animation: rp-xmas-twinkle 2.5s ease-in-out infinite;
+}
+.rp-xmas-flake {
+  opacity: 0;
+  animation: rp-xmas-fall 11s linear 4;
 }
 @media (prefers-reduced-motion: reduce) {
-  .rp-xmas-lights,
-  .rp-xmas-bulb {
+  .rp-xmas-decor,
+  .rp-xmas-glow,
+  .rp-xmas-flake {
     animation: none;
   }
 }
