@@ -6,7 +6,9 @@ import {
   getCategories,
   getCategoryBySlug,
   getProducts,
+  getSizeIndex,
 } from "@/lib/woocommerce";
+import { availableSizes, findSize, productIdsWithSize } from "@/lib/size-index";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { Pagination } from "@/components/catalog/Pagination";
 import { SortSelector } from "@/components/catalog/SortSelector";
@@ -18,15 +20,23 @@ import { categoryMetaDescription } from "@/lib/seo";
 
 export const revalidate = 300;
 
+const PER_PAGE = 16;
+
 interface PageProps {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ page?: string; orderby?: string; talla?: string }>;
+  searchParams: Promise<{ page?: string; orderby?: string; talla?: string | string[] }>;
+}
+
+/** Talla pedida en la URL, o "" si no hay filtro. */
+function requestedSize(talla?: string | string[]): string {
+  return ((Array.isArray(talla) ? talla[0] : talla) ?? "").trim().slice(0, 30);
 }
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const { page: pageParam } = await searchParams;
-  const page = Number(pageParam || 1);
+  const { page: pageParam, talla } = await searchParams;
+  // Un listado filtrado no es la página N de la categoría: su canónica es la categoría.
+  const page = requestedSize(talla) ? 1 : Number(pageParam || 1);
   const category = await getCategoryBySlug(slug);
 
   if (!category) return {};
@@ -65,11 +75,16 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 export default async function CategoryPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const { page: pageParam, orderby = "date", talla } = await searchParams;
-  const page = Math.max(1, Number(pageParam || 1));
+  const requested = requestedSize(talla);
 
-  const [category, allCategories] = await Promise.all([
+  const [category, allCategories, sizeIndex] = await Promise.all([
     getCategoryBySlug(slug),
     getCategories({ parent: 0 }),
+    // Si falla, la categoría se muestra igual, solo que sin el filtro.
+    getSizeIndex().catch((error) => {
+      console.error("[categorias] Índice de tallas no disponible:", error);
+      return null;
+    }),
   ]);
 
   if (!category) notFound();
@@ -83,24 +98,30 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
 
   const sortParams = sortMap[orderby] || sortMap.date;
 
-  const { data: rawProducts, totalPages } = await getProducts({
-    category: String(category.id),
-    page,
-    // Cuando hay filtro de talla traemos más para compensar el filtrado client
-    per_page: talla ? 100 : 16,
-    ...sortParams,
-  });
+  const size = requested && sizeIndex ? findSize(sizeIndex, requested) : null;
+  const sizeName = size?.name ?? requested;
+  const sizeIds = size && sizeIndex ? productIdsWithSize(sizeIndex, category.id, size.slug) : [];
 
-  // Filtrar por talla sobre los resultados (atributo local de WooCommerce)
-  const products = talla
-    ? rawProducts.filter((p) =>
-        p.attributes.some(
-          (a) =>
-            a.name.toLowerCase() === "talla" &&
-            a.options.some((o) => o.toLowerCase() === talla.toLowerCase())
-        )
-      )
-    : rawProducts;
+  const requestedPage = Math.max(1, Math.floor(Number(pageParam)) || 1);
+  const page = requested
+    ? Math.min(requestedPage, Math.max(1, Math.ceil(sizeIds.length / PER_PAGE)))
+    : requestedPage;
+
+  // Con filtro se piden solo las prendas que tienen esa talla. Sin ninguna no
+  // se consulta: un `include` vacío devolvería la categoría completa.
+  const { data: products, totalPages, total } = requested && sizeIds.length === 0
+    ? { data: [], totalPages: 1, total: 0 }
+    : await getProducts({
+        category: String(category.id),
+        page,
+        per_page: PER_PAGE,
+        ...sortParams,
+        ...(requested ? { include: sizeIds.join(",") } : {}),
+      });
+
+  const sizeNames = sizeIndex ? availableSizes(sizeIndex, category.id).map((s) => s.name) : [];
+  // La talla elegida siempre se ve, para poder quitarla aunque se haya agotado.
+  if (requested && !sizeNames.includes(sizeName)) sizeNames.push(sizeName);
 
   return (
     <>
@@ -150,7 +171,9 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
               {category.name}
             </h1>
             <p className="mt-1 text-warm-500 text-sm">
-              {category.count} productos
+              {requested && sizeIndex
+                ? `${total} ${total === 1 ? "producto disponible" : "productos disponibles"} en talla ${sizeName}`
+                : `${category.count} productos`}
             </p>
           </div>
 
@@ -186,7 +209,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <Suspense>
-            <SizeFilter />
+            <SizeFilter sizes={sizeNames} current={requested ? sizeName : ""} />
           </Suspense>
           <Suspense>
             <SortSelector />
@@ -196,20 +219,27 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
         {products.length === 0 ? (
           <div className="py-20 text-center text-warm-400">
             <p className="text-lg font-medium mb-2">Sin resultados</p>
-            <p className="text-sm">No hay productos disponibles en talla {talla}.</p>
+            <p className="text-sm">
+              {!requested
+                ? "No hay productos disponibles en esta categoría."
+                : sizeIndex
+                  ? `No hay productos disponibles en talla ${sizeName}.`
+                  : "No pudimos consultar las tallas disponibles. Intenta de nuevo en un momento."}
+            </p>
           </div>
         ) : (
           <ProductGrid products={products} />
         )}
 
-        {!talla && (
-          <Pagination
-            currentPage={page}
-            totalPages={totalPages}
-            basePath={`/categorias/${slug}`}
-            searchParams={orderby !== "date" ? { orderby } : {}}
-          />
-        )}
+        <Pagination
+          currentPage={page}
+          totalPages={totalPages}
+          basePath={`/categorias/${slug}`}
+          searchParams={{
+            ...(orderby !== "date" ? { orderby } : {}),
+            ...(requested ? { talla: sizeName } : {}),
+          }}
+        />
       </div>
     </>
   );

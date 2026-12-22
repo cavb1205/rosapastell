@@ -84,6 +84,26 @@ separados:
     nuevo».
   - Solo se olvida tras un éxito o un rechazo por stock.
 
+### Filtro de tallas del catálogo (22 de diciembre de 2026)
+
+El atributo «Talla» de una prenda lista todas las tallas que se crearon, aunque
+estén agotadas. Por eso el filtro de las categorías no lo usa.
+
+- `wordpress/rosapastell-size-index.php` expone `wc/v3/rp-catalog/sizes`: qué
+  tallas tienen existencias en cada prenda publicada. Es de solo lectura, exige
+  llave REST y son dos consultas a la tabla de inventario.
+- `getSizeIndex()` lo guarda como **una sola** entrada de caché para toda la
+  tienda (30 s y la etiqueta de listados, que los webhooks renuevan).
+- La categoría pide a WooCommerce solo las prendas que tienen esa talla, de 16
+  en 16 y con paginación. Sin ninguna, no consulta.
+- Los botones son las tallas que hay en esa categoría. Los diseños guardados
+  como «Talla» no salen.
+- Si el índice falla, la categoría se ve sin filtro. Una página ya filtrada
+  muestra un aviso, nunca prendas sin esa talla.
+
+Es solo para mostrar: puede ir unos segundos detrás de una venta. La compra se
+valida como se describe arriba.
+
 ### Lanzamientos con muchos pedidos a la vez (22 de diciembre de 2026)
 
 - **Pedidos que comparten prendas:** se procesan en fila, porque la guarda

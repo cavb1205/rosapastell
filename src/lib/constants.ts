@@ -5,8 +5,6 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rosapas
 export const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "573156082381";
 export const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}`;
 
-export const SIZES = ["XS", "S", "M", "L", "XL", "Única"] as const;
-
 export const COLOMBIAN_DEPARTMENTS = [
   "Amazonas",
   "Antioquia",

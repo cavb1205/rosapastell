@@ -32,6 +32,8 @@ No test framework is configured. Type checking runs implicitly via `next build`.
 
 All product, category, order, and user data comes from WooCommerce REST API v3. The data layer lives in `src/lib/woocommerce.ts` which wraps fetch calls with consumer key/secret auth. Pages are Server Components that call these functions directly with ISR revalidation (60s for products/categories, 300s for homepage).
 
+The category size filter shows only sizes in stock, using `getSizeIndex()` (`src/lib/size-index.ts`), served by the MU-plugin `wordpress/rosapastell-size-index.php` (`wc/v3/rp-catalog/sizes`). Never filter by a product's "Talla" attribute: it lists sold-out sizes too.
+
 Client state (cart items, wishlist, auth token) is managed by Zustand stores in `src/store/` with localStorage persistence.
 
 ### Key Integrations

@@ -1,7 +1,7 @@
 # Copia aislada para probar la guarda de inventario
 
 Prueba `RP_Stock_Guard` con las mismas versiones que producción: WordPress
-7.1.5, WooCommerce 11.3.2, los 7 MU-plugins de `wordpress/` y el
+7.1.5, WooCommerce 11.3.2, los 8 MU-plugins de `wordpress/` y el
 almacenamiento clásico de pedidos (HPOS apagado). Usa **solo datos
 sintéticos** y escucha únicamente en `127.0.0.1:8089`.
 
@@ -39,6 +39,17 @@ mismo reintento que el checkout. Para correrla, levanta Next en el puerto
 Las variables de la línea de comandos tienen prioridad sobre `.env.local`. El
 script se niega a seguir si `/api/stock/<id>` no devuelve el producto de
 prueba.
+
+## Índice de tallas
+
+`tallas.php` prueba la ruta que alimenta el filtro de tallas: crea prendas
+sintéticas, comprueba qué tallas salen y las borra.
+
+```bash
+cp tallas.php "$QA_DIR/plugins/qa-tallas.php"
+docker compose --env-file "$QA_DIR/qa.env" -f compose.yml run --rm -T cli wp eval-file wp-content/plugins/qa-tallas.php
+rm "$QA_DIR/plugins/qa-tallas.php"
+```
 
 ## Variables de calibración (`qa.env`)
 

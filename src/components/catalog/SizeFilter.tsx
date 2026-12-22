@@ -2,13 +2,18 @@
 
 import { useTransition, useState } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { SIZES } from "@/lib/constants";
 
-export function SizeFilter() {
+interface SizeFilterProps {
+  /** Tallas con existencias en este listado (más la elegida, aunque se agote). */
+  sizes: string[];
+  /** Talla elegida, o "" si no hay filtro. */
+  current: string;
+}
+
+export function SizeFilter({ sizes, current }: SizeFilterProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const current = searchParams.get("talla") || "";
   const [pending, startTransition] = useTransition();
   const [pendingSize, setPendingSize] = useState<string | null>(null);
 
@@ -23,16 +28,19 @@ export function SizeFilter() {
     }
     params.delete("page");
     startTransition(() => {
-      router.push(`${pathname}?${params.toString()}`);
+      const qs = params.toString();
+      router.push(qs ? `${pathname}?${qs}` : pathname);
     });
   }
 
+  if (sizes.length === 0) return null;
+
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="flex items-center gap-2 flex-wrap" role="group" aria-label="Filtrar por talla disponible">
       <span className="text-xs font-semibold uppercase tracking-widest text-warm-400 mr-1">
         Talla
       </span>
-      {SIZES.map((size) => {
+      {sizes.map((size) => {
         const isActive = current === size;
         const isLoading = pending && pendingSize === size;
         return (
@@ -40,6 +48,7 @@ export function SizeFilter() {
             key={size}
             onClick={() => select(size)}
             disabled={pending}
+            aria-pressed={isActive}
             className={`relative min-w-[2.5rem] px-3 py-1.5 rounded-full text-xs font-semibold border transition-all disabled:cursor-wait ${
               isActive
                 ? "bg-burgundy-500 text-white border-burgundy-500"

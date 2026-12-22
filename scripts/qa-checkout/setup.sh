@@ -19,9 +19,9 @@ fi
 set -a; . "$ENV"; set +a
 [ -d "$QA_DIR/plugins/woocommerce" ] || tar -C "$QA_DIR" -xzf "$QA_DIR/plugins-prod.tgz"
 grep -q "Version: 11.3.2" "$QA_DIR/plugins/woocommerce/woocommerce.php" || { echo "WooCommerce no es 11.3.2"; exit 1; }
-# Los mismos 7 MU-plugins de producción (hash verificado contra el VPS).
+# Los mismos 8 MU-plugins de producción (hash verificado contra el VPS).
 for f in 000-production-policy rosapastell-admin-performance rosapastell-checkout-performance \
-         rosapastell-pdf-compat rosapastell-stock-guard rosapastell-store-pause rosapastell-user-privacy; do
+         rosapastell-pdf-compat rosapastell-size-index rosapastell-stock-guard rosapastell-store-pause rosapastell-user-privacy; do
   cp "$REPO/wordpress/$f.php" "$QA_DIR/mu-plugins/"
 done
 # Procesos PHP simultáneos (QA_PHP_WORKERS en qa.env; por defecto 6).

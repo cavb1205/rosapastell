@@ -13,6 +13,7 @@ import {
   productPageCache,
   productSlugTag,
 } from "./catalog-cache";
+import { parseSizeIndex, type SizeIndex } from "./size-index";
 
 // Tipo interno para la respuesta cruda de la API (incluye meta_data)
 type WooMetaItem = { key: string; value: unknown };
@@ -190,6 +191,19 @@ export async function getProducts(
     totalPages: Number(headers.get("x-wp-totalpages") || 1),
     total: Number(headers.get("x-wp-total") || 0),
   };
+}
+
+/**
+ * Tallas con existencias de toda la tienda. Es una sola entrada de caché que
+ * comparten todas las categorías: los webhooks de stock la renuevan y las
+ * visitas la mantienen al día.
+ */
+export async function getSizeIndex(): Promise<SizeIndex> {
+  const { data } = await wooFetch<unknown>("rp-catalog/sizes", {}, {
+    ...PRODUCT_CACHE,
+    signal: AbortSignal.timeout(8000),
+  });
+  return parseSizeIndex(data);
 }
 
 export async function getProductBySlug(
