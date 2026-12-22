@@ -58,7 +58,7 @@ pedidos a la vez».
 
 ## Pendiente
 
-- Confirmar el primer pedido real posterior a la actualización de
-  WooCommerce: el último pedido aceptado es anterior a esa actualización.
+- Hecho: ya hay pedidos reales aceptados (201) después de la actualización de
+  WooCommerce y de este despliegue.
 - Opcional, con aprobación: en el MU-plugin, crear el pedido antes de tomar
   los bloqueos para retener las prendas cerca de la mitad del tiempo.
