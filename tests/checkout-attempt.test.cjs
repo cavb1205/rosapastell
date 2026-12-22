@@ -50,3 +50,45 @@ test('forgetting starts a fresh attempt', async () => {
   mod.forgetAttempt(s);
   assert.notEqual(await mod.attemptKeyFor(payload, s, 2_000, newKey), first);
 });
+
+function retryHarness(responses) {
+  const calls = [], waits = [], retries = [];
+  const send = async () => {
+    calls.push(1);
+    const next = responses.shift();
+    if (next instanceof Error) throw next;
+    return next;
+  };
+  const opts = { sleep: async (ms) => { waits.push(ms); }, random: () => 0.5, onRetry: (n) => retries.push(n) };
+  return { send, opts, calls, waits, retries };
+}
+
+test('a busy server (503) is retried until the order is secured', async () => {
+  const h = retryHarness([{ status: 503, body: {} }, { status: 503, body: {} }, { status: 201, body: { id: 1 } }]);
+  const res = await mod.sendWithRetry(h.send, h.opts);
+  assert.equal(res.status, 201);
+  assert.equal(h.calls.length, 3);
+  assert.deepEqual(h.retries, [1, 2]);
+  assert.ok(h.waits.every((ms) => ms >= 3000 && ms <= 6000));
+});
+
+test('a dropped connection is retried too', async () => {
+  const h = retryHarness([new TypeError('Failed to fetch'), { status: 201, body: { id: 1 } }]);
+  assert.equal((await mod.sendWithRetry(h.send, h.opts)).status, 201);
+});
+
+test('stock, conflict and rate-limit answers are final, never retried', async () => {
+  for (const status of [400, 409, 429]) {
+    const h = retryHarness([{ status, body: {} }, { status: 201, body: {} }]);
+    assert.equal((await mod.sendWithRetry(h.send, h.opts)).status, status);
+    assert.equal(h.calls.length, 1);
+  }
+});
+
+test('after the last retry the error is returned (the key stays for a manual retry)', async () => {
+  const h = retryHarness(Array.from({ length: 6 }, () => ({ status: 503, body: {} })));
+  assert.equal((await mod.sendWithRetry(h.send, h.opts)).status, 503);
+  assert.equal(h.calls.length, 6);
+  const down = retryHarness(Array.from({ length: 6 }, () => new TypeError('Failed to fetch')));
+  await assert.rejects(mod.sendWithRetry(down.send, down.opts), TypeError);
+});

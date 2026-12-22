@@ -1,0 +1,53 @@
+# Copia AISLADA para probar la guarda de inventario (RP_Stock_Guard) contra la
+# misma versión de WordPress/WooCommerce de producción. Solo datos sintéticos.
+# Escucha únicamente en 127.0.0.1. Ver README.md.
+name: rosapastell-qa
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: wp
+      MYSQL_USER: wp
+      MYSQL_PASSWORD: ${QA_DB_PASSWORD:?ejecuta setup.sh}
+      MYSQL_ROOT_PASSWORD: ${QA_DB_ROOT_PASSWORD:?ejecuta setup.sh}
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${QA_DB_ROOT_PASSWORD}"]
+      interval: 3s
+      retries: 40
+    volumes: [db:/var/lib/mysql]
+  wp:
+    image: wordpress:7.1.5-php8.4-apache
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["127.0.0.1:8089:80"]
+    volumes:
+      - wp:/var/www/html
+      - ${QA_DIR}/plugins:/var/www/html/wp-content/plugins
+      - ${QA_DIR}/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+      - ${QA_DIR}/apache-workers.conf:/etc/apache2/conf-enabled/zz-qa-workers.conf:ro
+    environment: &wpenv
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: ${QA_DB_PASSWORD}
+      WORDPRESS_DB_NAME: wp
+      QA_LOCK_BASE_S: ${QA_LOCK_BASE_S:-0}
+      QA_LOCK_PER_LINE_S: ${QA_LOCK_PER_LINE_S:-0}
+      WORDPRESS_CONFIG_EXTRA: |
+        $$_SERVER['HTTPS'] = 'on';
+        define('WP_ENVIRONMENT_TYPE', 'staging');
+        define('DISABLE_WP_CRON', true);
+        define('WP_MEMORY_LIMIT', '512M');
+        define('WP_MAX_MEMORY_LIMIT', '512M');
+        define('JWT_AUTH_SECRET_KEY', '${QA_JWT_SECRET}');
+  cli:
+    image: wordpress:cli-php8.4
+    profiles: [cli]
+    user: "33:33"
+    depends_on: [wp]
+    environment: *wpenv
+    volumes:
+      - wp:/var/www/html
+      - ${QA_DIR}/plugins:/var/www/html/wp-content/plugins
+      - ${QA_DIR}/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+volumes:
+  db:
+  wp:

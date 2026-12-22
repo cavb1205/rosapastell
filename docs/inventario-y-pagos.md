@@ -84,6 +84,27 @@ separados:
     nuevo».
   - Solo se olvida tras un éxito o un rechazo por stock.
 
+### Lanzamientos con muchos pedidos a la vez (22 de diciembre de 2026)
+
+- **Pedidos que comparten prendas:** se procesan en fila, porque la guarda
+  toma un candado por prenda. Si un pedido espera más de 8 s, el backend
+  responde 503 sin crear nada.
+- **El checkout reintenta solo:** hasta 5 veces, con 3–6 s al azar, y con la
+  **misma** clave. Muestra «Hay mucha demanda… estamos asegurando tu pedido»
+  y deja el botón bloqueado.
+  - Si el pedido se alcanzó a crear, la clave lo recupera sin duplicarlo.
+  - No reintenta un 400 (stock o datos), un 409 (intento ya usado) ni un 429.
+- **`/api/orders`:**
+  - con clave, ya no hace la lectura previa de stock; decide solo la guarda,
+    de forma atómica;
+  - un fallo de conexión con WordPress responde 503, no un 500 genérico;
+  - el límite por correo es de 10 por minuto, para dejar pasar los
+    reintentos.
+- **Comprobación:** con `scripts/qa-checkout/` se probó una copia aislada con
+  las mismas versiones que producción y datos sintéticos. No hubo sobreventa
+  ni duplicados. En lanzamientos simulados muy por encima del pico histórico,
+  todos los pedidos terminaron aceptados gracias al reintento.
+
 SSL ya se renovó realmente en el nuevo VPS, conservando cuenta/clave, con
 renovación automática habilitada; vence el 21 de enero de 2027. Los respaldos
 locales cifrados están programados cada hora; se verificaron la copia inicial

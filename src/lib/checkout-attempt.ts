@@ -98,3 +98,51 @@ export function attemptOutcome(status: number, body: { stockError?: unknown } | 
   if (status === 400 && body?.stockError) return "forget";
   return "keep";
 }
+
+export interface AttemptResponse {
+  status: number;
+  body: unknown;
+}
+
+/**
+ * Envía el pedido y, si el servidor está saturado (503) o se cae la conexión,
+ * reintenta solo con la MISMA clave: si el pedido alcanzó a crearse, el backend
+ * lo devuelve en vez de duplicarlo. En un lanzamiento, los pedidos que comparten
+ * prendas van en fila y el backend puede responder 503 mientras espera.
+ *
+ * No reintenta 400 (stock o datos), 409 (intento ya usado) ni 429 (límite).
+ * Si se agotan los intentos devuelve la última respuesta, o relanza el error de
+ * red; la clave se conserva para que el cliente pueda reintentar a mano.
+ */
+export async function sendWithRetry(
+  send: () => Promise<AttemptResponse>,
+  {
+    retries = 5,
+    sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+    random = Math.random,
+    onRetry = () => {},
+  }: {
+    retries?: number;
+    sleep?: (ms: number) => Promise<void>;
+    random?: () => number;
+    onRetry?: (attempt: number) => void;
+  } = {},
+): Promise<AttemptResponse> {
+  for (let attempt = 0; ; attempt++) {
+    let response: AttemptResponse | null = null;
+    let networkError: unknown = null;
+    try {
+      response = await send();
+    } catch (error) {
+      networkError = error;
+    }
+    const retryable = networkError !== null || response?.status === 503;
+    if (!retryable || attempt >= retries) {
+      if (networkError !== null) throw networkError;
+      return response!;
+    }
+    onRetry(attempt + 1);
+    // 3–6 s al azar: separa a los clientes que chocaron en el mismo instante.
+    await sleep(3000 + Math.floor(random() * 3000));
+  }
+}

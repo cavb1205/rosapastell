@@ -75,8 +75,10 @@ export async function POST(request: NextRequest) {
     // pedidos por minuto, sin afectar a otras clientas que comparten su IP.
     const customerEmailRL = parsedPayload.billing?.email;
     if (customerEmailRL) {
+      // 10/min: deja pasar los reintentos automáticos del checkout (hasta 6
+      // envíos del mismo pedido) sin abrir la puerta a un bot.
       const tooMany = rateLimit(request, {
-        limit: 5,
+        limit: 10,
         windowMs: 60_000,
         prefix: "orders-email",
         identifier: customerEmailRL,
@@ -97,12 +99,16 @@ export async function POST(request: NextRequest) {
       };
     };
 
-    // La lectura debe funcionar incluso en un reintento. La decisión atómica
-    // corresponde al backend: un pedido mayorista repetido ya descontó stock,
-    // pero su misma clave debe recuperar ese pedido, no crear otro.
-    const insufficient = await findInsufficientStock(parsedPayload.line_items);
-    if (insufficient.length > 0 && !suppliedCheckoutKey) {
-      return NextResponse.json(stockErrorBody(insufficient), { status: 400 });
+    // Con clave (el checkout siempre la envía) decide solo el backend, de forma
+    // atómica: una lectura previa aquí no cambiaría el resultado, costaría una
+    // consulta a WordPress por prenda en pleno lanzamiento y, si fallara,
+    // convertiría el pedido en un error. Sin clave (clientes antiguos) se
+    // conserva el aviso previo.
+    if (!suppliedCheckoutKey) {
+      const insufficient = await findInsufficientStock(parsedPayload.line_items);
+      if (insufficient.length > 0) {
+        return NextResponse.json(stockErrorBody(insufficient), { status: 400 });
+      }
     }
 
     // Construir payload — puede agregar customer_id y precios mayoristas
@@ -168,7 +174,12 @@ export async function POST(request: NextRequest) {
     }
     return response;
   } catch (error) {
-    if (error instanceof StockValidationError || (error instanceof WooCommerceError && error.status >= 500)) {
+    // Fallo de conexión con WordPress (caída, tiempo agotado): es "no se pudo
+    // asegurar", no un error genérico; el checkout reintenta con la misma clave.
+    const failure = error as { name?: unknown; message?: unknown } | null;
+    const networkFailure = (failure?.name === "TypeError" && /fetch failed|network/i.test(String(failure.message))) ||
+      failure?.name === "AbortError" || failure?.name === "TimeoutError";
+    if (networkFailure || error instanceof StockValidationError || (error instanceof WooCommerceError && error.status >= 500)) {
       return NextResponse.json({ error: "No pudimos asegurar el inventario. No se confirmó tu pedido; intenta nuevamente." }, { status: 503 });
     }
     if (error instanceof WooCommerceError && isStockError(error)) {

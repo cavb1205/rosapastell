@@ -18,7 +18,7 @@ import Link from "next/link";
 import type { CreateOrderPayload, WooCoupon } from "@/types/order";
 import { orderSchema } from "@/lib/validations";
 import { orderValidationMessage } from "@/lib/order-validation";
-import { attemptKeyFor, attemptOutcome, attemptStorage, forgetAttempt } from "@/lib/checkout-attempt";
+import { attemptKeyFor, attemptOutcome, attemptStorage, forgetAttempt, sendWithRetry } from "@/lib/checkout-attempt";
 
 const schema = z.object({
   firstName: z.string().trim().min(2, "Nombre requerido").max(100, "El nombre admite máximo 100 caracteres"),
@@ -47,6 +47,8 @@ const WOMPI_ENABLED = isWompiCheckoutEnabled();
 
 export function CheckoutClient() {
   const [loading, setLoading] = useState(false);
+  // Reintento automático en curso (servidor ocupado en un lanzamiento).
+  const [busyRetry, setBusyRetry] = useState(false);
   const [error, setError] = useState("");
   const [stockError, setStockError] = useState(false);
   const [prefilled, setPrefilled] = useState(false);
@@ -258,20 +260,26 @@ export function CheckoutClient() {
 
       const storage = attemptStorage();
       const attemptKey = await attemptKeyFor(JSON.stringify(orderPayload), storage);
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": attemptKey },
-        body: JSON.stringify(validation.data),
-      });
+      const res = await sendWithRetry(
+        async () => {
+          const r = await fetch("/api/orders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Idempotency-Key": attemptKey },
+            body: JSON.stringify(validation.data),
+          });
+          return { status: r.status, body: await r.json().catch(() => ({})) };
+        },
+        { onRetry: () => setBusyRetry(true) },
+      );
 
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
+      if (res.status < 200 || res.status >= 300) {
+        const errData = (res.body ?? {}) as { error?: unknown; stockError?: boolean };
         const outcome = attemptOutcome(res.status, errData);
         if (outcome === "forget") forgetAttempt(storage);
         if (outcome === "conflict") setAttemptConflict(true);
         if (errData.stockError) {
           setStockError(true);
-          setError(errData.error || "Uno o más productos se agotaron justo antes de confirmar tu pedido.");
+          setError(typeof errData.error === "string" ? errData.error : "Uno o más productos se agotaron justo antes de confirmar tu pedido.");
           // Decir qué línea falló y cuántas quedan («pediste 40, quedan 30»).
           refreshStockWarning();
         } else {
@@ -280,7 +288,7 @@ export function CheckoutClient() {
         return;
       }
 
-      const order = await res.json();
+      const order = res.body as { id: number; number: string; total: string; payment_method: string };
       forgetAttempt(storage);
       clearCart();
 
@@ -306,6 +314,7 @@ export function CheckoutClient() {
       setError("Ocurrió un error de conexión. Por favor intenta de nuevo.");
     } finally {
       setLoading(false);
+      setBusyRetry(false);
     }
   }
 
@@ -675,8 +684,13 @@ export function CheckoutClient() {
                 className="w-full flex items-center justify-center gap-2 rounded-full bg-burgundy-500 px-6 py-4 text-sm font-semibold text-white hover:bg-burgundy-600 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                {loading ? "Procesando..." : "Confirmar Pedido"}
+                {loading ? (busyRetry ? "Asegurando tu pedido..." : "Procesando...") : "Confirmar Pedido"}
               </button>
+              {loading && busyRetry && (
+                <p className="text-xs text-warm-500 text-center" role="status">
+                  Hay mucha demanda en este momento. Estamos asegurando tu pedido; no cierres ni recargues esta página.
+                </p>
+              )}
             </div>
           </div>
         </div>

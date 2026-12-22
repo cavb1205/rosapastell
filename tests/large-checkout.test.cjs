@@ -110,7 +110,7 @@ test('backend and frontend cart limits match', () => {
   assert.match(php, /START TRANSACTION/);
 });
 
-function routeHarness({ rejectStock = false } = {}) {
+function routeHarness({ rejectStock = false, networkDown = false } = {}) {
   let created = 0, reads = 0;
   const warnings = [];
   const overrides = {
@@ -128,6 +128,7 @@ function routeHarness({ rejectStock = false } = {}) {
   const woo = load('src/lib/woocommerce.ts');
   overrides['@/lib/woocommerce'] = { ...woo, getStoreStatus: async () => ({ paused: false }), createOrder: async data => {
     created++;
+    if (networkDown) throw new TypeError('fetch failed');
     if (rejectStock) throw new woo.WooCommerceError('rp_insufficient_stock', 'Sin unidades disponibles', 409);
     return { id: 999, number: 'QA', billing: {}, ...data };
   } };
@@ -136,7 +137,7 @@ function routeHarness({ rejectStock = false } = {}) {
   return { submit, created: () => created, reads: () => reads, warnings };
 }
 
-test('full handler accepts a 200-line wholesale request with four bounded fresh reads', async () => {
+test('full handler accepts a 200-line wholesale request; with a checkout key only prices are read (the backend decides stock)', async () => {
   const h = routeHarness();
   const response = await h.submit(payload(200));
   assert.equal(response.status, 201);
@@ -144,7 +145,14 @@ test('full handler accepts a 200-line wholesale request with four bounded fresh 
   assert.equal(order.line_items.length, 200);
   assert.equal(order.line_items[199].total, '42000.00');
   assert.equal(order.status, 'on-hold'); assert.equal(order.set_paid, false);
-  assert.equal(h.created(), 1); assert.equal(h.reads(), 4);
+  assert.equal(h.created(), 1); assert.equal(h.reads(), 2);
+});
+
+test('lost connection to WordPress is reported as 503 so the checkout retries with the same key', async () => {
+  const h = routeHarness({ networkDown: true });
+  const response = await h.submit(payload(3));
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /No pudimos asegurar el inventario/);
 });
 
 test('invalid large request returns a specific error before stock reads or order creation', async () => {
