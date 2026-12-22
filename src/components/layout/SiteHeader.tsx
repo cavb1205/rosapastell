@@ -2,10 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { NAV_LINKS } from "@/lib/constants";
 import { MobileHeader, DesktopActions } from "./HeaderClient";
+import { ChristmasLights } from "./ChristmasLights";
 
 export function SiteHeader() {
   return (
     <header className="relative w-full bg-white border-b border-warm-100">
+      <ChristmasLights />
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Mobile: hamburger + action icons + drawer */}
         <MobileHeader />
